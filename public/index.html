@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INKSLAP 後台管理系統 MVP</title>
+    <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Roboto:wght@300;400;500;700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <aside class="sidebar">
+        <div class="logo" id="sidebar-logo-container">
+            <div class="logo-viewport">
+                <img src="assets/img/logo-text.svg" alt="INKSLAP" class="logo-text" id="sidebar-logo">
+            </div>
+            <div class="logo-placeholder" style="display:none" onclick="app.navigate('ui-editor')">點擊設定 Logo</div>
+        </div>
+        <nav id="sidebar-nav">
+            <!-- Items rendered by main.js -->
+        </nav>
+    </aside>
+
+    <main class="main-content">
+        <header class="header">
+            <div class="header-left" style="display:flex; align-items:center; gap:15px">
+                <button class="btn btn-sm" onclick="app.toggleSidebar()"
+                    style="padding:8px; width:36px; height:36px; justify-content:center">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div class="breadcrumbs" id="breadcrumb">首頁 / 商品管理</div>
+            </div>
+            <div class="user-profile">
+                <div class="user-info" style="text-align: right">
+                    <div style="font-weight: 600; font-size: 0.9rem">Redd Hu</div>
+                    <div style="font-size: 0.75rem; color: var(--text-muted)">系統管理員</div>
+                </div>
+                <div class="avatar">RH</div>
+            </div>
+        </header>
+
+        <div class="view-container" id="main-view">
+            <!-- Dynamic content goes here -->
+        </div>
+    </main>
+
+    <script src="main.js"></script>
+</body>
+
+</html>
