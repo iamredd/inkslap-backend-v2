@@ -4248,13 +4248,13 @@ const app = {
                             <i class="fas fa-chevron-down"></i>
                         </div>
                         <div class="proc-card-body" style="padding: 16px 24px;">
-                            <div style="display: grid; grid-template-columns: 70px 90px 70px 70px 60px; gap: 8px; font-size: 12px; color: #666; margin-bottom: 8px; padding: 0 4px;">
-                                <span>最小購買數量</span><span>最大購買數量</span><span>折扣百分比</span><span>折扣價</span><span>交期天數</span>
+                            <div style="display: grid; grid-template-columns: 80px 90px 70px 70px 70px 40px; gap: 8px; font-size: 11px; color: #666; margin-bottom: 12px; padding: 0 4px;">
+                                <span>最小購買數量</span><span>最大購買數量</span><span>折扣百分比</span><span>折扣價</span><span>交期天數</span><span></span>
                             </div>
                             <div id="proc-tiers-container" style="max-height: 300px; overflow-y: auto;">
                                 ${this.renderTierRows(product.mass_tiers || [], product.pricing?.bulk?.lead_days || 23)}
                             </div>
-                            <button class="btn" onclick="app.addProcurementTierRow()" style="margin-top: 12px; width: 100%; border: 1px dashed #ccc; background: transparent;">+ 新增階梯</button>
+                            <button class="btn" onclick="app.addProcurementTierRow()" style="margin-top: 12px; width: 100%; border: 1px dashed #ccc; background: transparent; color: #666;">+ 新增階梯</button>
                         </div>
                     </div>
 
@@ -4265,54 +4265,72 @@ const app = {
                             <i class="fas fa-chevron-down"></i>
                         </div>
                         <div class="proc-card-body" style="padding: 16px 24px;">
-                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">空白樣價格</label>
-                                    <input type="number" class="form-control" id="proc-edit-blank-price" value="${product.pricing?.blank_sample?.price || ''}" style="padding: 8px; font-size: 14px;">
+                            <!-- 3x5 Grid Layout -->
+                            <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;">
+                                <!-- Row 1: 空白樣價格 -->
+                                <div class="price-cell">
+                                    <label>空白樣價格</label>
+                                    <input type="number" id="proc-edit-blank-price" value="${product.pricing?.blank_sample?.price || ''}">
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">空白樣品交期</label>
-                                    <input type="number" class="form-control" id="proc-edit-blank-days" value="${product.pricing?.blank_sample?.lead_days || ''}" style="padding: 8px; font-size: 14px;">
+                                <div class="price-cell">
+                                    <label>空白樣品交期</label>
+                                    <input type="number" id="proc-edit-blank-days" value="${product.pricing?.blank_sample?.lead_days || ''}">
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">下單數量區間最小值</label>
-                                    <input type="number" class="form-control" id="proc-edit-qty-min" value="${product.qty_range?.min || 1}" style="padding: 8px; font-size: 14px;" onchange="app.updateTierMinQty(this.value)">
+                                <div class="price-cell">
+                                    <label>下單數量區間最小值</label>
+                                    <input type="number" id="proc-edit-qty-min-1" value="${product.qty_range?.min || 1}" disabled>
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">下單數量區間最大值</label>
-                                    <input type="number" class="form-control" id="proc-edit-qty-max" value="${product.qty_range?.max || ''}" style="padding: 8px; font-size: 14px;">
+                                <div class="price-cell">
+                                    <label>下單數量區間最大值</label>
+                                    <input type="number" id="proc-edit-qty-max-1" value="${product.qty_range?.max || ''}">
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">打樣費</label>
-                                    <input type="number" class="form-control" id="proc-edit-proof-price" value="${product.pricing?.proofing?.price || ''}" style="padding: 8px; font-size: 14px;">
+                                <div class="price-cell">
+                                    <label>數量遞減間隔</label>
+                                    <input type="number" id="proc-edit-qty-step-1" value="1">
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">打樣時間</label>
-                                    <input type="number" class="form-control" id="proc-edit-proof-days" value="${product.pricing?.proofing?.lead_days || ''}" style="padding: 8px; font-size: 14px;">
+
+                                <!-- Row 2: 打樣費 -->
+                                <div class="price-cell">
+                                    <label>打樣費</label>
+                                    <input type="number" id="proc-edit-proof-price" value="${product.pricing?.proofing?.price || ''}">
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">下單數量區間最小值</label>
-                                    <input type="number" class="form-control" value="${product.qty_range?.min || 1}" style="padding: 8px; font-size: 14px;" disabled>
+                                <div class="price-cell">
+                                    <label>打樣時間</label>
+                                    <input type="number" id="proc-edit-proof-days" value="${product.pricing?.proofing?.lead_days || ''}">
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">下單數量區間最大值</label>
-                                    <input type="number" class="form-control" value="${product.qty_range?.max || ''}" style="padding: 8px; font-size: 14px;" disabled>
+                                <div class="price-cell">
+                                    <label>下單數量區間最小值</label>
+                                    <input type="number" id="proc-edit-qty-min-2" value="${product.qty_range?.min || 1}" disabled>
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">大宗採購價格</label>
-                                    <input type="number" class="form-control" id="proc-edit-bulk-price" value="${product.pricing?.bulk?.price || ''}" style="padding: 8px; font-size: 14px;">
+                                <div class="price-cell">
+                                    <label>下單數量區間最大值</label>
+                                    <input type="number" id="proc-edit-qty-max-2" value="${product.qty_range?.max || ''}">
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">大樣交貨時間</label>
-                                    <input type="number" class="form-control" id="proc-edit-bulk-days" value="${product.pricing?.bulk?.lead_days || ''}" style="padding: 8px; font-size: 14px;" onchange="app.updateTierLeadDays(this.value)">
+                                <div class="price-cell">
+                                    <label>數量遞減間隔</label>
+                                    <input type="number" id="proc-edit-qty-step-2" value="1">
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">下單數量區間最小值</label>
-                                    <input type="number" class="form-control" value="${product.qty_range?.min || ''}" style="padding: 8px; font-size: 14px;" disabled>
+
+                                <!-- Row 3: 大宗採購價格 -->
+                                <div class="price-cell">
+                                    <label>大宗採購價格</label>
+                                    <input type="number" id="proc-edit-bulk-price" value="${product.pricing?.bulk?.price || ''}">
                                 </div>
-                                <div class="form-group">
-                                    <label style="font-size: 11px; color: #666;">下單數量區間最大值</label>
-                                    <input type="number" class="form-control" value="${product.qty_range?.max || ''}" style="padding: 8px; font-size: 14px;" disabled>
+                                <div class="price-cell">
+                                    <label>大樣交貨時間</label>
+                                    <input type="number" id="proc-edit-bulk-days" value="${product.pricing?.bulk?.lead_days || ''}" onchange="app.updateTierLeadDays(this.value)">
+                                </div>
+                                <div class="price-cell">
+                                    <label>下單數量區間最小值</label>
+                                    <input type="number" id="proc-edit-qty-min" value="${product.qty_range?.min || 1}" onchange="app.updateTierMinQty(this.value)">
+                                </div>
+                                <div class="price-cell">
+                                    <label>下單數量區間最大值</label>
+                                    <input type="number" id="proc-edit-qty-max" value="${product.qty_range?.max || ''}">
+                                </div>
+                                <div class="price-cell">
+                                    <label>數量遞減間隔</label>
+                                    <input type="number" id="proc-edit-qty-step" value="1">
                                 </div>
                             </div>
                         </div>
@@ -4397,13 +4415,13 @@ const app = {
         return tiers.map((t, i) => {
             const discountPct = basePrice > 0 ? Math.round((1 - t.discount_price / basePrice) * 100) : 0;
             return `
-                <div class="tier-row" style="display: grid; grid-template-columns: 70px 90px 70px 70px 60px 30px; gap: 8px; margin-bottom: 8px; align-items: center;">
+                <div class="tier-row" style="display: grid; grid-template-columns: 80px 90px 70px 70px 70px 40px; gap: 8px; margin-bottom: 8px; align-items: center;">
                     <input type="number" class="form-control proc-tier-min" value="${t.min_qty}" style="padding: 8px; font-size: 14px; text-align: center; ${i === 0 ? 'background: #f5f5f5;' : ''}" ${i === 0 ? 'readonly' : ''}>
                     <input type="number" class="form-control proc-tier-max" value="${t.max_qty}" style="padding: 8px; font-size: 14px; text-align: center;">
                     <input type="text" class="form-control proc-tier-discount" value="${discountPct}" style="padding: 8px; font-size: 14px; text-align: center; background: #f5f5f5;" readonly>
                     <input type="number" class="form-control proc-tier-price" value="${t.discount_price}" style="padding: 8px; font-size: 14px; text-align: center;" onchange="app.recalcTierDiscount(this)">
                     <input type="number" class="form-control proc-tier-days" value="${t.lead_days || defaultLeadDays}" style="padding: 8px; font-size: 14px; text-align: center; background: #f5f5f5;" readonly>
-                    <button class="btn btn-sm" onclick="this.parentElement.remove()" style="padding: 4px;"><i class="fas fa-grip-lines" style="color: #999;"></i></button>
+                    <button class="btn btn-sm" onclick="this.parentElement.remove()" style="padding: 6px; color: #ef4444;" title="刪除此階梯"><i class="fas fa-trash-alt"></i></button>
                 </div>
             `;
         }).join('');
@@ -4453,16 +4471,37 @@ const app = {
     },
 
     // Update all tier lead days from pricing settings
+    // 大樣交貨時間 → 所有階梯交期天數（以大樣交貨時間為主）
     updateTierLeadDays(days) {
         document.querySelectorAll('.proc-tier-days').forEach(input => {
             input.value = days;
         });
     },
 
-    // Update first tier min qty from pricing settings
+    // 下單數量區間最小值 → 第一階梯最小購買數量（以下單數量區間最小值為主）
     updateTierMinQty(minQty) {
         const firstRow = document.querySelector('.tier-row .proc-tier-min');
-        if (firstRow) firstRow.value = minQty;
+        if (firstRow) {
+            firstRow.value = minQty;
+        }
+    },
+
+    // 第一階梯最小購買數量變更時，同步更新下單數量區間最小值
+    syncMinQtyFromTier() {
+        const firstTierMin = document.querySelector('.tier-row .proc-tier-min');
+        const qtyMinInput = document.getElementById('proc-edit-qty-min');
+        if (firstTierMin && qtyMinInput) {
+            qtyMinInput.value = firstTierMin.value;
+        }
+    },
+
+    // 第一階梯交期天數變更時，同步更新大樣交貨時間
+    syncLeadDaysFromTier() {
+        const firstTierDays = document.querySelector('.tier-row .proc-tier-days');
+        const bulkDaysInput = document.getElementById('proc-edit-bulk-days');
+        if (firstTierDays && bulkDaysInput) {
+            bulkDaysInput.value = firstTierDays.value;
+        }
     },
 
     // Handle thumbnail upload
@@ -4593,13 +4632,13 @@ const app = {
         const defaultDays = bulkDaysInput?.value || 23;
 
         container.insertAdjacentHTML('beforeend', `
-            <div class="tier-row" style="display: grid; grid-template-columns: 70px 90px 70px 70px 60px 30px; gap: 8px; margin-bottom: 8px; align-items: center;">
+            <div class="tier-row" style="display: grid; grid-template-columns: 80px 90px 70px 70px 70px 40px; gap: 8px; margin-bottom: 8px; align-items: center;">
                 <input type="number" class="form-control proc-tier-min" placeholder="最小量" style="padding: 8px; font-size: 14px; text-align: center;">
                 <input type="number" class="form-control proc-tier-max" placeholder="最大量" style="padding: 8px; font-size: 14px; text-align: center;">
                 <input type="text" class="form-control proc-tier-discount" value="0" style="padding: 8px; font-size: 14px; text-align: center; background: #f5f5f5;" readonly>
                 <input type="number" class="form-control proc-tier-price" placeholder="折扣價" style="padding: 8px; font-size: 14px; text-align: center;" onchange="app.recalcTierDiscount(this)">
                 <input type="number" class="form-control proc-tier-days" value="${defaultDays}" style="padding: 8px; font-size: 14px; text-align: center; background: #f5f5f5;" readonly>
-                <button class="btn btn-sm" onclick="this.parentElement.remove()" style="padding: 4px;"><i class="fas fa-grip-lines" style="color: #999;"></i></button>
+                <button class="btn btn-sm" onclick="this.parentElement.remove()" style="padding: 6px; color: #ef4444;" title="刪除此階梯"><i class="fas fa-trash-alt"></i></button>
             </div>
         `);
     },
