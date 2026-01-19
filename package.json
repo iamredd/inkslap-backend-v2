@@ -9,7 +9,10 @@
     "reset": "rm -f ./inkslap.db && nodemon server.js",
     "backup": "cp ./inkslap.db ./inkslap.db.backup.$(date +%Y%m%d_%H%M%S)",
     "restore": "cp ./inkslap.db.backup.* ./inkslap.db 2>/dev/null || echo 'No backup found'",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "git:auto": "node .vscode/auto-commit.js start",
+    "git:now": "node .vscode/auto-commit.js now",
+    "git:save": "node .vscode/auto-commit.js manual"
   },
   "keywords": [],
   "author": "",
