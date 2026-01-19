@@ -405,6 +405,44 @@ body {
     transition: all 0.3s ease;
 }
 
+/* Price Cell Styles (for 3x5 grid layout) */
+.price-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.price-cell label {
+    font-size: 11px;
+    color: #666;
+    font-weight: 500;
+    margin: 0;
+}
+
+.price-cell input {
+    padding: 10px 12px;
+    font-size: 16px;
+    font-weight: 600;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #f8f9fa;
+    text-align: center;
+    transition: all 0.2s ease;
+}
+
+.price-cell input:focus {
+    outline: none;
+    border-color: #2196F3;
+    background: #fff;
+}
+
+.price-cell input:disabled {
+    background: #f5f5f5;
+    color: #999;
+    cursor: not-allowed;
+}
+
+
 /* Buttons */
 .btn {
     padding: 10px 16px;
