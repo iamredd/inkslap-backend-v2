@@ -4212,11 +4212,11 @@ const app = {
                             </div>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                                 <div class="form-group">
-                                    <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">預設寬度 (cm)</label>
+                                    <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">寬度 (cm)</label>
                                     <input type="number" step="0.1" class="form-control" id="proc-edit-default-w" value="${product.custom?.default_area?.w_cm || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;" oninput="app.updateCustomAreaPreview()" onchange="app.updateCustomAreaPreview()">
                                 </div>
                                 <div class="form-group">
-                                    <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">預設高度 (cm)</label>
+                                    <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">高度 (cm)</label>
                                     <input type="number" step="0.1" class="form-control" id="proc-edit-default-h" value="${product.custom?.default_area?.h_cm || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;" oninput="app.updateCustomAreaPreview()" onchange="app.updateCustomAreaPreview()">
                                 </div>
                             </div>
@@ -4225,7 +4225,7 @@ const app = {
                             <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">設定客製化範圍</label>
                             <div id="proc-custom-area-canvas" style="border: 2px dashed #ccc; border-radius: 8px; height: 200px; position: relative; background: #f9f9f9; display: flex; align-items: center; justify-content: center;">
                                 <div style="position: absolute; top: 8px; right: 8px;">
-                                    <button class="btn btn-sm" onclick="app.detectOutline()" style="background: #fff; border: 1px solid #ddd; padding: 4px 8px; font-size: 11px;">新增客製化範圍</button>
+                                    <button class="btn btn-sm" onclick="app.removeBackground()" style="background: transparent; border: 1px solid #ddd; padding: 4px 8px; font-size: 11px;">去背</button>
                                 </div>
                                 <div id="proc-outline-container" style="position: relative;">
                                     <img id="proc-outline-img" src="${thumbnailUrl}" style="max-height: 150px; opacity: 0.3;" onerror="this.style.display='none'">
@@ -4550,9 +4550,51 @@ const app = {
         }
     },
 
-    // Detect outline (placeholder)
-    detectOutline() {
-        this.showToast('外輪廓偵測功能開發中', 'info');
+    // Remove Background using remove.bg API
+    async removeBackground() {
+        const img = document.getElementById('proc-outline-img');
+        if (!img || !img.src || img.src.includes('placeholder')) {
+            this.showToast('找不到有效的商品圖片', 'error');
+            return;
+        }
+
+        const apiKey = 'hxhTuwJBmVXfoQaaUp9yE3yz';
+        this.showToast('正在自動去背...', 'info');
+
+        try {
+            // First fetch the image as a blob
+            const imgRes = await fetch(img.src);
+            const imgBlob = await imgRes.blob();
+
+            const formData = new FormData();
+            formData.append('image_file', imgBlob, 'image.jpg');
+            formData.append('size', 'auto');
+
+            const response = await fetch('https://api.remove.bg/v1.0/removebg', {
+                method: 'POST',
+                headers: { 'X-Api-Key': apiKey },
+                body: formData
+            });
+
+            if (response.ok) {
+                const resultBlob = await response.blob();
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    img.src = reader.result;
+                    img.style.opacity = '1'; // Make it clear after removing background
+                    this.showToast('去背完成', 'success');
+                };
+                reader.readAsDataURL(resultBlob);
+            } else {
+                const errorData = await response.json().catch(() => ({}));
+                console.error('Remove.bg error:', errorData);
+                const msg = errorData.errors?.[0]?.title || '去背失敗';
+                this.showToast(msg, 'error');
+            }
+        } catch (err) {
+            console.error('Remove.bg failed:', err);
+            this.showToast('去背出錯，請確認網路連線', 'error');
+        }
     },
 
     // Fetch Taiwan Bank exchange rates
