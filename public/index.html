@@ -36,12 +36,17 @@
                 </button>
                 <div class="breadcrumbs" id="breadcrumb">首頁 / 商品管理</div>
             </div>
-            <div class="user-profile">
+            <div class="user-profile" onclick="app.toggleUserDropdown()">
                 <div class="user-info" style="text-align: right">
                     <div style="font-weight: 600; font-size: 0.9rem">Redd Hu</div>
                     <div style="font-size: 0.75rem; color: var(--text-muted)">系統管理員</div>
                 </div>
                 <div class="avatar">RH</div>
+                <div class="user-dropdown" id="user-dropdown">
+                    <div class="dropdown-item" onclick="app.logout()">
+                        <i class="fas fa-sign-out-alt"></i> 登出
+                    </div>
+                </div>
             </div>
         </header>
 

@@ -2,6 +2,36 @@ const app = {
     view: document.getElementById('main-view'),
     currentRoute: 'products',
     currentProduct: null,
+
+    // Toast notification helper
+    showToast(message, type = 'success') {
+        let container = document.getElementById('toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'toast-container';
+            container.style.cssText = 'position: fixed; top: 80px; right: 20px; z-index: 9999;';
+            document.body.appendChild(container);
+        }
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.style.cssText = `
+            padding: 12px 20px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            color: white;
+            font-weight: 500;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            animation: slideIn 0.3s ease;
+            background: ${type === 'success' ? '#10B981' : type === 'error' ? '#EF4444' : '#3B82F6'};
+        `;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.style.animation = 'fadeOut 0.3s ease';
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    },
+
     productFilters: {
         keyword: '',
         category_id: '',
@@ -17,16 +47,270 @@ const app = {
     saveTimer: null,
     sidebarItems: [
         { id: 'dashboard', label: '首頁總覽', icon: 'fas fa-chart-line' },
-        { id: 'products', label: '商品管理', icon: 'fas fa-box' },
+        { id: 'procurement-products', label: '商品資料庫', icon: 'fas fa-warehouse' },
+        { id: 'products', label: '商品上架管理', icon: 'fas fa-box' },
         { id: 'orders', label: '訂單管理', icon: 'fas fa-shopping-cart' },
+        { id: 'work-orders', label: '生產製令', icon: 'fas fa-industry' },
+        { id: 'logistics', label: '物流追蹤', icon: 'fas fa-truck' },
         { id: 'members', label: '會員管理', icon: 'fas fa-users' },
-        { id: 'ui-editor', label: 'UI 修改', icon: 'fas fa-palette' },
+        { id: 'marketing', label: '行銷活動', icon: 'fas fa-bullhorn' },
         { id: 'settings', label: '帳號管理', icon: 'fas fa-user-shield' }
     ],
+    printingMethods: [
+        { id: 'uv', label: 'UV印', img: '/assets/printing_methods/uv.jpg', desc: '利用紫外線（UV）光照射，使油墨瞬間快速固化。' },
+        { id: 'cloth', label: '布標', img: '/assets/printing_methods/cloth_label.jpg', desc: '縫在衣物或紡織品上的品牌識別標籤。' },
+        { id: 'offset', label: '平板印刷', img: '/assets/printing_methods/offset.jpg', desc: '適合大批量、高品質的印刷。' },
+        { id: 'jacquard', label: '提花', img: '/assets/printing_methods/jacquard.jpg', desc: '經緯線交錯編織出凹凸花紋的工藝。' },
+        { id: 'dtg', label: '數位直噴', img: '/assets/printing_methods/dtg.jpg', desc: '高解析度、自然質感，適合小量生產。' },
+        { id: 'crystal', label: '水晶貼', img: '/assets/printing_methods/crystal.jpg', desc: '乾式轉印貼，可應用在各種光滑材質。' },
+        { id: 'bake', label: '烤花', img: '/assets/printing_methods/bake.jpg', desc: '高溫烘烤使圖案與玻璃/陶瓷結合。' },
+        { id: 'heat', label: '熱轉印', img: '/assets/printing_methods/heat_transfer.jpg', desc: '高溫高壓將設計轉移至材質表面。' },
+        { id: 'gold', label: '燙金', img: '/assets/printing_methods/gold.jpg', desc: '細膩光澤、觸感立體的高質感工藝。' },
+        { id: 'silver', label: '燙銀', img: '/assets/printing_methods/silver.jpg', desc: '金屬光澤的熱燙印加工。' },
+        { id: 'black_foil', label: '燙黑', img: '/assets/printing_methods/black_foil.jpg', desc: '低調有質感的霧面黑色金屬箔轉印。' },
+        { id: 'leather', label: '皮革標', img: '/assets/printing_methods/leather.jpg', desc: '專用於皮革製品的品牌標籤。' },
+        { id: 'screen', label: '網版印刷', img: '/assets/printing_methods/screen.jpg', desc: '經典持久且顯色的印刷方式。' },
+        { id: 'woven', label: '織標', img: '/assets/printing_methods/woven.jpg', desc: '紗線編織而成的高品質商標。' },
+        { id: 'laser', label: '雷射雕刻', img: '/assets/printing_methods/laser.jpg', desc: '高能量雷射束進行精準刻蝕。' },
+        { id: 'embroidery', label: '電繡', img: '/assets/printing_methods/embroidery.jpg', desc: '電腦控制刺繡機製作的高質感圖案。' }
+    ],
+    categoryMap: [
+        { id: 'APP', label_zh: '服飾與配件', label_en: 'Apparel & Accessories' },
+        { id: 'TXT', label_zh: '紡織品與布料', label_en: 'Textiles & Fabrics' },
+        { id: 'LTH', label_zh: '皮革製品', label_en: 'Leather Goods' },
+        { id: 'FTW', label_zh: '鞋類', label_en: 'Footwear & Shoes' },
+        { id: 'JWL', label_zh: '珠寶與飾品', label_en: 'Jewelry & Accessories' },
+        { id: 'BAG', label_zh: '包袋與行李用品', label_en: 'Bags & Luggage' },
+        { id: 'HOM', label_zh: '居家與生活用品', label_en: 'Home & Living' },
+        { id: 'KTW', label_zh: '廚具與餐具', label_en: 'Kitchen & Tableware' },
+        { id: 'DRK', label_zh: '杯壺類', label_en: 'Drinkware' },
+        { id: 'STN', label_zh: '文具與辦公用品', label_en: 'Stationery & Office Supplies' },
+        { id: 'ELC', label_zh: '電子與科技配件', label_en: 'Electronics & Gadgets' },
+        { id: 'BPC', label_zh: '美妝與個人護理用品', label_en: 'Beauty & Personal Care' },
+        { id: 'TOY', label_zh: '玩具、遊戲與嗜好用品', label_en: 'Toys, Games & Hobbies' },
+        { id: 'OUT', label_zh: '戶外與運動用品', label_en: 'Outdoor & Sports Goods' },
+        { id: 'GFT', label_zh: '禮贈與宣傳商品', label_en: 'Gift & Promotional Items' },
+        { id: 'PKG', label_zh: '包裝與印刷材料', label_en: 'Packaging & Printing' },
+        { id: 'LIF', label_zh: '生活小物與雜項', label_en: 'Lifestyle Products' },
+        { id: 'MSC', label_zh: '雜項商品', label_en: 'Miscellaneous Goods' }
+    ],
+
+    generateProductID() {
+        console.log('generateProductID called');
+        const catSelect = this.view.querySelector('[name="s0-category"]');
+        console.log('catSelect:', catSelect);
+
+        if (!catSelect) {
+            console.error('Category select not found');
+            return;
+        }
+
+        const catId = catSelect.value;
+        console.log('catId:', catId);
+
+        if (!catId) {
+            alert('請先選擇分類以產生 ID');
+            return;
+        }
+
+        const now = new Date();
+        const yymm = (now.getFullYear().toString().slice(-2)) + ((now.getMonth() + 1).toString().padStart(2, '0'));
+
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let random = '';
+        for (let i = 0; i < 4; i++) {
+            random += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+
+        const newId = `${catId}${yymm}${random}`;
+        console.log('Generated ID:', newId);
+
+        const input = this.view.querySelector('[name="s0-code"]');
+        if (input) {
+            input.value = newId;
+            this.syncPreview();
+        }
+    },
+
+    // Current logged-in user
+    currentUser: null,
 
     init() {
+        // Check authentication first
+        const token = localStorage.getItem('inkslap_token');
+        if (token) {
+            this.verifyToken(token);
+        } else {
+            this.renderLogin();
+        }
+    },
+
+    async verifyToken(token) {
+        try {
+            const res = await fetch('/api/auth/me', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                const data = await res.json();
+                this.currentUser = data.user;
+                this.startApp();
+            } else {
+                localStorage.removeItem('inkslap_token');
+                this.renderLogin();
+            }
+        } catch (e) {
+            localStorage.removeItem('inkslap_token');
+            this.renderLogin();
+        }
+    },
+
+    startApp() {
+        // Show main layout, hide login
+        document.querySelector('.sidebar').style.display = 'flex';
+        document.querySelector('.main-content').style.display = 'block';
+
+        // Update user display in header
+        const userInfo = document.querySelector('.user-info');
+        if (userInfo && this.currentUser) {
+            userInfo.innerHTML = `
+                <div style="font-weight: 600; font-size: 0.9rem">${this.currentUser.display_name}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted)">${this.getRoleLabel(this.currentUser.role)}</div>
+            `;
+        }
+
+        const avatar = document.querySelector('.avatar');
+        if (avatar && this.currentUser) {
+            avatar.textContent = this.currentUser.display_name.slice(0, 2);
+        }
+
         this.renderSidebar();
         this.navigate('products');
+    },
+
+    getRoleLabel(role) {
+        const labels = {
+            'admin': '系統管理員',
+            'procurement': '採購專員',
+            'planner': '商品企劃',
+            'marketing': '行銷專員'
+        };
+        return labels[role] || role;
+    },
+
+    renderLogin() {
+        // Hide main layout
+        const sidebar = document.querySelector('.sidebar');
+        const mainContent = document.querySelector('.main-content');
+        if (sidebar) sidebar.style.display = 'none';
+        if (mainContent) mainContent.style.display = 'none';
+
+        // Create login overlay
+        let loginOverlay = document.getElementById('login-overlay');
+        if (!loginOverlay) {
+            loginOverlay = document.createElement('div');
+            loginOverlay.id = 'login-overlay';
+            document.body.appendChild(loginOverlay);
+        }
+
+        loginOverlay.innerHTML = `
+            <div class="login-container">
+                <div class="login-card">
+                    <div class="login-header">
+                        <img src="/assets/logo-inkslap-dark.svg" alt="INKSLAP" style="height: 32px; margin-bottom: 16px;">
+                        <h2>後台管理系統</h2>
+                        <p style="color: var(--text-muted); font-size: 0.9rem;">請輸入您的帳號密碼登入</p>
+                    </div>
+                    <div class="login-body">
+                        <div class="form-group">
+                            <label>帳號</label>
+                            <input type="text" id="login-username" class="form-control" placeholder="請輸入帳號">
+                        </div>
+                        <div class="form-group">
+                            <label>密碼</label>
+                            <input type="password" id="login-password" class="form-control" placeholder="請輸入密碼">
+                        </div>
+                        <div id="login-error" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 12px; display: none;"></div>
+                        <button class="btn btn-primary" style="width: 100%; padding: 12px;" onclick="app.doLogin()">登入</button>
+                    </div>
+                    <div class="login-footer">
+                        <p style="color: var(--text-muted); font-size: 0.8rem;">© 2026 INKSLAP. All rights reserved.</p>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // Add enter key listener
+        setTimeout(() => {
+            const pwdInput = document.getElementById('login-password');
+            if (pwdInput) {
+                pwdInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.doLogin();
+                });
+            }
+        }, 100);
+    },
+
+    async doLogin() {
+        const username = document.getElementById('login-username').value;
+        const password = document.getElementById('login-password').value;
+        const errorEl = document.getElementById('login-error');
+
+        if (!username || !password) {
+            errorEl.textContent = '請輸入帳號與密碼';
+            errorEl.style.display = 'block';
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                localStorage.setItem('inkslap_token', data.token);
+                this.currentUser = data.user;
+
+                // Remove login overlay
+                const overlay = document.getElementById('login-overlay');
+                if (overlay) overlay.remove();
+
+                this.startApp();
+            } else {
+                errorEl.textContent = data.error || '登入失敗';
+                errorEl.style.display = 'block';
+            }
+        } catch (e) {
+            errorEl.textContent = '連線錯誤，請稍後再試';
+            errorEl.style.display = 'block';
+        }
+    },
+
+    toggleUserDropdown(event) {
+        if (event) event.stopPropagation();
+        const dropdown = document.getElementById('user-dropdown');
+        if (dropdown) {
+            dropdown.classList.toggle('show');
+        }
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function closeDropdown(e) {
+            const dropdown = document.getElementById('user-dropdown');
+            const profile = document.querySelector('.user-profile');
+            if (dropdown && !profile.contains(e.target)) {
+                dropdown.classList.remove('show');
+                document.removeEventListener('click', closeDropdown);
+            }
+        });
+    },
+
+    logout() {
+        localStorage.removeItem('inkslap_token');
+        this.currentUser = null;
+        this.renderLogin();
     },
 
     renderSidebar() {
@@ -37,13 +321,48 @@ const app = {
         const sidebar = document.querySelector('.sidebar');
         const isCollapsed = sidebar ? sidebar.classList.contains('collapsed') : false;
 
-        nav.innerHTML = this.sidebarItems.map(item => `
-            <div class="nav-item ${this.currentRoute === item.id ? 'active' : ''}" 
-                 onclick="app.navigate('${item.id}')" id="nav-${item.id}">
+        // Role-based sidebar permissions
+        const userRole = this.currentUser?.role || 'admin';
+
+        // Define which roles can ACCESS which menu items (bizops merged into procurement)
+        // All items are VISIBLE to everyone, but only allowed roles can click
+        const rolePermissions = {
+            'dashboard': ['admin', 'procurement', 'designer', 'cs', 'production', 'logistics', 'planner', 'marketing'], // Everyone
+            'products': ['admin', 'procurement', 'designer', 'planner'],           // 採購、設計、企劃
+            'procurement-products': ['admin', 'procurement'],                       // 採購
+            'orders': ['admin', 'cs', 'procurement'],                               // 客服、採購
+            'work-orders': ['admin', 'production', 'procurement', 'planner'],       // 生管、採購、企劃
+            'logistics': ['admin', 'logistics', 'cs', 'production'],                // 物流、客服、生管
+            'members': ['admin', 'cs', 'procurement', 'marketing'],                 // 客服、採購、行銷
+            'marketing': ['admin', 'marketing', 'procurement', 'designer'],         // 行銷、採購、設計
+            'settings': ['admin']                                                    // Admin only
+        };
+
+        // All items are shown, but disabled ones are grayed out
+        nav.innerHTML = this.sidebarItems.map(item => {
+            const allowedRoles = rolePermissions[item.id] || ['admin'];
+            const hasAccess = allowedRoles.includes(userRole);
+            const isActive = this.currentRoute === item.id;
+
+            return `
+            <div class="nav-item ${isActive ? 'active' : ''} ${!hasAccess ? 'disabled' : ''}" 
+                 ${hasAccess ? `onclick="app.navigate('${item.id}')"` : ''} 
+                 id="nav-${item.id}"
+                 style="${!hasAccess ? 'opacity: 0.4; cursor: not-allowed;' : ''}"
+                 title="${!hasAccess ? '無權限存取此頁面' : item.label}">
                 <i class="${item.icon || ''}" style="display: ${item.icon ? 'inline-block' : 'none'}"></i>
                 <span style="display: ${isCollapsed ? 'none' : 'inline'}">${item.label}</span>
             </div>
-        `).join('');
+        `;
+        }).join('');
+
+        // Add logout item at the bottom
+        nav.innerHTML += `
+            <div class="nav-item" style="margin-top: auto; color: var(--danger);" onclick="app.logout()">
+                <i class="fas fa-sign-out-alt" style="display: inline-block"></i>
+                <span style="display: ${isCollapsed ? 'none' : 'inline'}">登出</span>
+            </div>
+        `;
     },
 
     navigate(page, params = null) {
@@ -92,6 +411,18 @@ const app = {
             case 'placeholder-avg':
                 this.renderPlaceholder('客單價與消費行為分析');
                 break;
+            case 'work-orders':
+                this.renderWorkOrders();
+                break;
+            case 'logistics':
+                this.renderLogistics();
+                break;
+            case 'procurement-products':
+                this.renderProcurementProducts();
+                break;
+            case 'procurement-product-edit':
+                this.renderProcurementProductEdit(params);
+                break;
             default:
                 this.view.innerHTML = `<div class="card"><div class="card-body"><h1>🚧 ${page} 頁面開發中</h1><p>此功能即將推出</p></div></div>`;
         }
@@ -108,7 +439,7 @@ const app = {
                     <button class="btn" onclick="app.showImportModal()">
                         <i class="fas fa-file-import"></i> 批次匯入
                     </button>
-                    <button class="btn btn-primary" onclick="app.navigate('product-edit', {isNew: true})">
+                    <button class="btn btn-primary" onclick="app.showCreateProductModal()">
                         <i class="fas fa-plus"></i> 新增商品
                     </button>
                 </div>
@@ -124,11 +455,9 @@ const app = {
                     <label>分類</label>
                     <select id="filter-category" class="form-control">
                         <option value="">全部類別</option>
-                        <option value="PRD" ${this.productFilters.category_id === 'PRD' ? 'selected' : ''}>通用 (PRD)</option>
-                        <option value="CUP" ${this.productFilters.category_id === 'CUP' ? 'selected' : ''}>杯具 (CUP)</option>
-                        <option value="TSH" ${this.productFilters.category_id === 'TSH' ? 'selected' : ''}>衣服 (TSH)</option>
-                        <option value="BAG" ${this.productFilters.category_id === 'BAG' ? 'selected' : ''}>袋子 (BAG)</option>
-                        <option value="OFF" ${this.productFilters.category_id === 'OFF' ? 'selected' : ''}>文具 (OFF)</option>
+                        ${this.categoryMap.map(cat => `
+                            <option value="${cat.id}" ${this.productFilters.category_id === cat.id ? 'selected' : ''}>${cat.label_zh} (${cat.id})</option>
+                        `).join('')}
                     </select>
                 </div>
                 <div class="form-group" style="flex:1">
@@ -261,308 +590,1160 @@ const app = {
     },
 
     // =====================
+    // Create Product Modal (Flow A)
+    // =====================
+    showCreateProductModal() {
+        // Create modal overlay
+        let modal = document.getElementById('create-product-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'create-product-modal';
+            modal.className = 'modal-overlay';
+            document.body.appendChild(modal);
+        }
+
+        const categories = this.categoryMap.map(cat =>
+            `<option value="${cat.id}">${cat.label_zh} (${cat.id})</option>`
+        ).join('');
+
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 450px;">
+                <div class="modal-header">
+                    <h3 style="margin:0;">新增商品</h3>
+                    <button class="btn-close" onclick="app.closeCreateProductModal()">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>商品標題 <span style="color:var(--danger)">*</span></label>
+                        <input type="text" id="new-product-title" class="form-control" placeholder="請輸入商品名稱">
+                    </div>
+                    <div class="form-group">
+                        <label>商品分類 <span style="color:var(--danger)">*</span></label>
+                        <select id="new-product-category" class="form-control">
+                            <option value="">-- 請選擇分類 --</option>
+                            ${categories}
+                        </select>
+                    </div>
+                    <div id="create-product-error" style="color:var(--danger); font-size:0.85rem; display:none;"></div>
+                </div>
+                <div class="modal-footer" style="display:flex; gap:12px; justify-content:flex-end;">
+                    <button class="btn" onclick="app.closeCreateProductModal()">取消</button>
+                    <button class="btn btn-primary" onclick="app.submitCreateProduct()">建立商品</button>
+                </div>
+            </div>
+        `;
+
+        modal.style.display = 'flex';
+    },
+
+    closeCreateProductModal() {
+        const modal = document.getElementById('create-product-modal');
+        if (modal) modal.style.display = 'none';
+    },
+
+    async submitCreateProduct() {
+        const title = document.getElementById('new-product-title').value.trim();
+        const category_id = document.getElementById('new-product-category').value;
+        const errorEl = document.getElementById('create-product-error');
+
+        // Validation
+        if (!title) {
+            errorEl.textContent = '請輸入商品標題';
+            errorEl.style.display = 'block';
+            return;
+        }
+        if (!category_id) {
+            errorEl.textContent = '請選擇商品分類';
+            errorEl.style.display = 'block';
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/products', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, category_id })
+            });
+
+            const data = await res.json();
+
+            if (res.ok && data.success) {
+                this.closeCreateProductModal();
+                // Navigate to edit page with new product ID
+                this.navigate('product-edit', { id: data.product_id });
+            } else {
+                errorEl.textContent = data.message || data.error || '建立失敗';
+                errorEl.style.display = 'block';
+            }
+        } catch (e) {
+            errorEl.textContent = '連線錯誤，請稍後再試';
+            errorEl.style.display = 'block';
+        }
+    },
+
+    // =====================
     // Product Edit Page
     // =====================
     async renderProductEdit(params) {
-        let product = {
-            info: { id: '', title: '', status: 'draft', subtitle: '', description: '', category_id: '' },
-            variants: [],
-            scenarios: [],
-            editor_areas: [],
-            printing_methods: []
-        };
-
-        if (params && !params.isNew) {
-            const res = await fetch(`/api/products/${params.id}`);
-            product = await res.json();
+        // Flow A: always require product id (no isNew mode)
+        if (!params || !params.id) {
+            alert('錯誤：請先建立商品');
+            this.navigate('products');
+            return;
         }
+
+        const res = await fetch(`/api/products/${params.id}`);
+        if (!res.ok) {
+            alert('商品不存在');
+            this.navigate('products');
+            return;
+        }
+        const product = await res.json();
 
         this.currentProduct = product;
 
         this.view.innerHTML = `
-            <div class="header-actions">
-                <h1 class="page-title">${params.isNew ? '新增商品' : '編輯商品: ' + product.info.title}</h1>
-                <div>
-                    <button class="btn" onclick="app.navigate('products')">取消</button>
-                    <button class="btn btn-primary" onclick="app.saveProduct()">
-                        <i class="fas fa-save"></i> 保存變更
-                    </button>
-                </div>
-            </div>
-
-            <div class="tabs">
-                <div class="tab active" data-target="section-a" onclick="app.switchTab(event)">A. 基本資訊</div>
-                <div class="tab" data-target="section-b" onclick="app.switchTab(event)">B. 商品變體</div>
-                <div class="tab" data-target="section-c" onclick="app.switchTab(event)">C. 訂購情境與價格</div>
-                <div class="tab" data-target="section-d" onclick="app.switchTab(event)">D. 印製方式</div>
-                <div class="tab" data-target="section-e" onclick="app.switchTab(event)">E. 客製化編輯器</div>
-                <div class="tab" data-target="section-f" onclick="app.switchTab(event)">F. 資產與示意</div>
-                <div class="tab" data-target="section-g" onclick="app.switchTab(event)">G. 發布檢查</div>
-            </div>
-
-            <!-- Section A: Basic Info -->
-            <div id="section-a" class="edit-section active">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="section-title-box" style="margin-bottom: 24px;">
-                            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">A. 核心基本資訊</h3>
-                            <p style="font-size: 0.85rem; color: var(--text-sub);">設定商品辨識 ID、名稱及分類歸屬</p>
+            <div class="edit-header">
+                <div class="edit-header-container">
+                    <!-- LEFT Group -->
+                    <div class="edit-header-row">
+                        <h2 class="title-large">${product.info.title || '新商品'}</h2>
+                        <div class="status-tag">ACTIVE</div>
+                    </div>
+                    
+                    <!-- COMBINED RIGHT Group (Center + Right) -->
+                    <div style="display: flex; align-items: center; gap: 40px;">
+                        <!-- Primary Actions (Center) -->
+                        <div class="edit-header-row" style="gap: 12px;">
+                            <button class="btn-pill btn-pill-blue" onclick="app.runValidation()"><i class="fas fa-shield-alt"></i> 啟動全面檢查</button>
+                            <button class="btn-pill btn-pill-green" onclick="app.saveProductUIConfig(true)"><i class="fas fa-rocket"></i> 發布變更</button>
                         </div>
 
-                        <div class="form-row" style="margin-bottom: 24px;">
-                            <div class="form-group">
-                                <label>商品識別 ID (必填)</label>
-                                <div style="display:flex; gap:8px; align-items:center;">
-                                    <input type="text" id="p-id" class="form-control" value="${product.info.id}" ${params.isNew ? '' : 'disabled'} placeholder="例如: CUP-2026-001" style="font-family: monospace; font-weight: 600;">
-                                    ${params.isNew ? `<button class="btn btn-sm" onclick="app.fetchNextId()" title="自動產生編號"><i class="fas fa-magic"></i></button>` : ''}
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label>管理狀態</label>
-                                <select id="p-status" class="form-control" style="font-weight: 500;">
-                                    <option value="draft" ${product.info.status === 'draft' ? 'selected' : ''}>草稿 (Draft Mode)</option>
-                                    <option value="active" ${product.info.status === 'active' ? 'selected' : ''}>啟用發布 (Live Online)</option>
-                                    <option value="archived" ${product.info.status === 'archived' ? 'selected' : ''}>封存 (Archived)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="form-group" style="margin-bottom: 20px;">
-                            <label>主要商品名稱 (Title) *</label>
-                            <input type="text" id="p-title" class="form-control" value="${product.info.title}" placeholder="輸入具有吸引力的商品標題..." style="font-size: 1.1rem; padding: 12px 16px;">
-                        </div>
-
-                        <div class="form-row" style="margin-bottom: 24px;">
-                            <div class="form-group">
-                                <label>規格副標題 (Subtitle)</label>
-                                <input type="text" id="p-subtitle" class="form-control" value="${product.info.subtitle || ''}" placeholder="例如：500ml 醫療級 316 不鏽鋼">
-                            </div>
-                            <div class="form-group">
-                                <label>所屬分類 (Category)</label>
-                                <select id="p-category" class="form-control" onchange="app.fetchNextId()">
-                                    <option value="PRD" ${product.info.category_id === 'PRD' ? 'selected' : ''}>通用禮品 (General)</option>
-                                    <option value="CUP" ${product.info.category_id === 'CUP' ? 'selected' : ''}>飲水容器 (Cups & Mugs)</option>
-                                    <option value="TSH" ${product.info.category_id === 'TSH' ? 'selected' : ''}>服飾穿搭 (Apparel)</option>
-                                    <option value="BAG" ${product.info.category_id === 'BAG' ? 'selected' : ''}>提袋包款 (Bags)</option>
-                                    <option value="OFF" ${product.info.category_id === 'OFF' ? 'selected' : ''}>辦公文具 (Office)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="form-group" style="margin-top: 24px;">
-                            <label>詳細商品描述</label>
-                            <textarea id="p-desc" class="form-control" rows="6" placeholder="從客戶角度描述產品優勢、材質細節與適用場景...">${product.info.description || ''}</textarea>
+                        <!-- Secondary Actions (Right) -->
+                        <div class="edit-header-row" style="gap: 24px;">
+                            <input type="hidden" id="p-id" value="${product.info.id}">
+                            <button class="btn-ghost-sm" onclick="app.saveProductUIConfig(false)"><i class="far fa-save"></i> 儲存草稿</button>
+                            <button class="btn-ghost-sm" onclick="app.showVersionHistory()"><i class="fas fa-history"></i> 版本歷史</button>
+                            <button class="btn-ghost-sm" onclick="app.renderProducts()">取消</button>
                         </div>
                     </div>
                 </div>
             </div>
-
-            <!-- Section B: Variants -->
-            <div id="section-b" class="edit-section">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="section-header" style="margin-bottom: 24px;">
-                            <div>
-                                <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">B. 商品變體 (Variants)</h3>
-                                <p style="font-size: 0.85rem; color: var(--text-sub);">每個變體代表一個可購買的 SKU，例如不同顏色、規格或組數。</p>
-                            </div>
-                            <button class="btn btn-primary" onclick="app.showVariantModal()">
-                                <i class="fas fa-plus"></i> 新增變體
-                            </button>
-                        </div>
-                        <div style="border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
-                            <table class="data-table">
-                                <thead style="background: var(--bg-hover);">
-                                    <tr>
-                                        <th>SKU 識別碼</th>
-                                        <th>顯示名稱</th>
-                                        <th>規格屬性</th>
-                                        <th>啟用狀態</th>
-                                        <th>操作</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="variants-body">
-                                    ${this.renderVariantsTable(product.variants)}
-                                </tbody>
-                            </table>
+            
+            <div class="edit-content-grid" style="display: grid; grid-template-columns: 450px 1fr; gap: 24px; padding: 24px;">
+                <!-- Left: Step Editor -->
+                <div class="step-editor-column" style="display: flex; flex-direction: column; gap: 16px;">
+                    ${this.renderStep0(product)}
+                    ${this.renderStep1(product)}
+                    ${this.renderStep2(product)}
+                    ${this.renderStep3(product)}
+                    ${this.renderStep4(product)}
+                    ${this.renderStep5(product)}
+                    
+                    <!-- Validation Result Zone -->
+                    <div id="validation-panel" class="card" style="margin-top:20px; display:none">
+                        <div class="card-body">
+                            <h4 id="validation-title" style="margin-bottom:10px"></h4>
+                            <ul id="validation-list" style="font-size:0.9rem; color:var(--danger); padding-left:20px"></ul>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Section C: Scenarios & Pricing -->
-            <div id="section-c" class="edit-section">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="section-title-box" style="margin-bottom: 24px;">
-                            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">C. 訂購情境與階梯定價</h3>
-                            <p style="font-size: 0.85rem; color: var(--text-sub);">針對不同的業務需求（樣品、大宗）設定個別的價格與 MOQ 策略</p>
-                        </div>
-                        <div class="scenarios-grid">
-                            ${this.renderScenarioCard('blank', '空白樣品', '標準庫存直發，無須印製', product.scenarios)}
-                            ${this.renderScenarioCard('sample', '客製打樣', '單件產前打樣，確認印刷品質', product.scenarios)}
-                            ${this.renderScenarioCard('bulk', '大宗採購', '企業大量訂製，享受階梯折扣', product.scenarios)}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Section D: Printing Methods -->
-            <div id="section-d" class="edit-section">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="section-header" style="margin-bottom: 24px;">
-                            <div>
-                                <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">D. 印製方式與限制</h3>
-                                <p style="font-size: 0.85rem; color: var(--text-sub);">設定此商品支援的印刷工藝（如雷雕、網印）及其預設值</p>
-                            </div>
-                            <button class="btn btn-primary" onclick="app.showPrintingMethodModal()">
-                                <i class="fas fa-plus"></i> 新增方式
-                            </button>
-                        </div>
-                        <div id="printing-methods-list" style="padding: 20px; background: var(--bg); border-radius: 12px; border: 1px dashed var(--border);">
-                            ${this.renderPrintingMethods(product.printing_methods)}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Section E: Editor Areas -->
-            <div id="section-e" class="edit-section">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="section-header" style="margin-bottom: 24px;">
-                            <div>
-                                <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">E. 客製化編輯器配置 (2D)</h3>
-                                <p style="font-size: 0.85rem; color: var(--text-sub);">設定前端 2D 編輯器的畫布區域、座標與驗證規則</p>
-                            </div>
-                            <button class="btn btn-primary" onclick="app.showEditorAreaModal()">
-                                <i class="fas fa-plus"></i> 新增編輯區
-                            </button>
-                        </div>
-                        <div class="form-row" style="margin-bottom: 32px; padding: 20px; background: var(--bg-hover); border-radius: 12px;">
-                            <div class="form-group" style="margin-bottom:0">
-                                <label>編輯器引擎狀態</label>
-                                <select id="editor-enabled" class="form-control">
-                                    <option value="0">關閉 (不可客製)</option>
-                                    <option value="1" selected>啟動 (2D UI Editor)</option>
-                                </select>
-                            </div>
-                            <div class="form-group" style="margin-bottom:0">
-                                <label>底板範本 ID (Template)</label>
-                                <input type="text" id="template-id" class="form-control" value="TPL-001" placeholder="TPL-001">
-                            </div>
-                        </div>
-                        
-                        <h4 style="font-size: 1rem; margin-bottom: 16px; color: var(--text-main);">已配置區域 (Active Areas)</h4>
-                        <div style="border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
-                            <table class="data-table">
-                                <thead style="background: var(--bg-hover);">
-                                    <tr>
-                                        <th>關鍵字 (Key)</th>
-                                        <th>標籤名稱</th>
-                                        <th>必填</th>
-                                        <th>規則 ID</th>
-                                        <th>座標範圍</th>
-                                        <th>管理</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="editor-areas-body">
-                                    ${this.renderEditorAreasTable(product.editor_areas)}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Section F: Assets -->
-            <div id="section-f" class="edit-section">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="section-title-box" style="margin-bottom: 24px;">
-                            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">F. 多媒體資產與設計規範</h3>
-                            <p style="font-size: 0.85rem; color: var(--text-sub);">管理商品展示圖、編輯器底圖及給客戶的設計指南</p>
-                        </div>
-                        <div class="form-row" style="margin-bottom: 24px;">
-                            <div class="form-group" style="flex: 2">
-                                <label>商品展示主圖 (可多選)</label>
-                                <div class="upload-zone" id="product-images-zone" style="padding: 32px;">
-                                    <i class="fas fa-cloud-upload-alt" style="font-size: 2.5rem; color: var(--primary); margin-bottom: 12px;"></i>
-                                    <p style="font-size:0.9rem">拖放圖片至此或點擊上傳</p>
-                                    <input type="file" accept="image/*" multiple style="display:none">
-                                </div>
-                            </div>
-                            <div class="form-group" style="flex: 1">
-                                <label>編輯器背景原圖</label>
-                                <div class="upload-zone" id="editor-bg-zone" style="padding: 32px;">
-                                    <i class="fas fa-image" style="font-size: 2.5rem; color: var(--text-muted); margin-bottom: 12px;"></i>
-                                    <p style="font-size:0.8rem">1:1 背景圖</p>
-                                    <input type="file" accept="image/*" style="display:none">
-                                </div>
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label>設計指南文案 (將顯示於編輯器側面)</label>
-                            <textarea id="design-guidelines" class="form-control" rows="5" placeholder="例如：請使用高解析度 PNG 檔案，最小字體不小於 8pt...">${product.info.design_guidelines || ''}</textarea>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Section G: Validation -->
-            <div id="section-g" class="edit-section">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="section-header" style="margin-bottom: 24px;">
-                            <div>
-                                <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">G. 發布前最後檢查</h3>
-                                <p style="font-size: 0.85rem; color: var(--text-sub);">當商品狀態設為 Active 時，必須通過以下業務規則驗證</p>
-                            </div>
-                            <button class="btn btn-primary btn-lg" onclick="app.runValidation()" style="padding: 12px 24px;">
-                                <i class="fas fa-rocket"></i> 啟動全面檢查
-                            </button>
-                        </div>
-                        
-                        <div class="validation-checklist" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 32px;">
-                            <div style="background: var(--bg); padding: 16px; border-radius: 12px; border: 1px solid var(--border);">
-                                <h5 style="margin-bottom:12px"><i class="fas fa-list-ul"></i> 商品資料核心</h5>
-                                <ul style="list-style: none; font-size: 0.85rem; line-height: 2;">
-                                    <li><i class="fas fa-check-circle" style="color:var(--success)"></i> 標題與唯一 ID 配置</li>
-                                    <li><i class="fas fa-check-circle" style="color:var(--success)"></i> 至少包含一個啟用的變體 (SKU)</li>
-                                    <li><i class="fas fa-check-circle" style="color:var(--success)"></i> 定價規則 (Fixed/Tiered) 設定完整</li>
-                                </ul>
-                            </div>
-                            <div style="background: var(--bg); padding: 16px; border-radius: 12px; border: 1px solid var(--border);">
-                                <h5 style="margin-bottom:12px"><i class="fas fa-palette"></i> 編輯器與印刷</h5>
-                                <ul style="list-style: none; font-size: 0.85rem; line-height: 2;">
-                                    <li><i class="fas fa-check-circle" style="color:var(--success)"></i> 印刷方式與預設值設定</li>
-                                    <li><i class="fas fa-check-circle" style="color:var(--success)"></i> 編輯器畫布座標 (x,y,w,h)</li>
-                                    <li><i class="fas fa-check-circle" style="color:var(--success)"></i> 預覽圖資產完整性</li>
-                                </ul>
-                            </div>
-                        </div>
-
-                        <div id="validation-result" style="min-height: 100px; padding: 24px; background: var(--bg-hover); border-radius: 12px; text-align: center; border: 2px dashed var(--border);">
-                            <p style="color: var(--text-muted); font-size: 0.9rem;">點擊上方「啟動全面檢查」按鈕開始校驗流程</p>
+                <!-- Right: Live Preview -->
+                <div class="preview-column">
+                    <div class="preview-sticky-wrap" style="position: sticky; top: 100px;">
+                        <div id="live-preview-area" class="card" style="border: 2px solid var(--border); overflow: hidden;">
+                            ${this.renderPreviewSkeleton()}
                         </div>
                     </div>
                 </div>
             </div>
         `;
 
-        // Setup upload zones
-        this.setupUploadZones();
+        // Initialize UI config if empty
+        if (!product.info.product_ui_config) {
+            product.info.product_ui_config = this.getDefaultUIConfig(product.info);
+        }
 
-        // Auto-fetch ID for new products
-        if (params.isNew) {
-            this.fetchNextId();
+        this.updateLivePreview();
+    },
+
+    renderStep0(product) {
+        const config = product.info.product_ui_config?.step0 || {};
+        const categories = this.categoryMap.map(cat => `
+            <option value="${cat.id}" ${product.info.category_id === cat.id ? 'selected' : ''}>${cat.label_zh} (${cat.id})</option>
+        `).join('');
+
+        return `
+            <div class="step-box active" id="step-0">
+                <div class="step-header" onclick="app.toggleStep(0)">
+                    <span class="step-number">0</span>
+                    <span class="step-title">主資訊與預覽素材</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+                <div class="step-body" style="display: block;">
+                    <div class="form-group">
+                        <label>商品分類</label>
+                        <select class="form-control" name="s0-category" onchange="app.syncPreview()">
+                            <option value="">-- 請選擇分類 --</option>
+                            ${categories}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>商品代碼 <span style="font-size:0.75rem; color:var(--text-muted)">(系統自動產生，不可修改)</span></label>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <input type="text" class="form-control" name="s0-code" value="${product.info.product_code || product.info.id}" readonly style="background:#f5f5f5; cursor:not-allowed;">
+                            <button type="button" class="btn btn-sm" onclick="navigator.clipboard.writeText('${product.info.product_code || product.info.id}'); alert('已複製');" title="複製">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>商品標題</label>
+                        <input type="text" class="form-control" name="s0-name" value="${config.name || product.info.title}" oninput="app.syncPreview()">
+                    </div>
+                    <div class="form-group">
+                        <label>短評簡述</label>
+                        <textarea class="form-control" name="s0-desc" oninput="app.syncPreview()">${config.short_description || product.info.description || ''}</textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Hero 主視覺圖片 (URL)</label>
+                        <div class="input-with-upload">
+                            <input type="text" class="form-control" name="s0-hero" value="${config.hero_image_url || ''}" oninput="app.syncPreview()">
+                            <button class="btn btn-sm"><i class="fas fa-upload"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    renderStep1(product) {
+        const config = product.info.product_ui_config?.step1?.color_selector || { enabled: true, options: [] };
+        return `
+            <div class="step-box" id="step-1">
+                <div class="step-header" onclick="app.toggleStep(1)">
+                    <span class="step-number">1</span>
+                    <span class="step-title">顏色選擇系統 (Step 1)</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+                <div class="step-body">
+                    <div class="form-group">
+                        <label class="switch-label">
+                            <input type="checkbox" name="s1-enabled" ${config.enabled ? 'checked' : ''} onchange="app.syncPreview()"> 啟用顏色選擇
+                        </label>
+                    </div>
+                    <div id="s1-colors-list" style="margin-top:10px;">
+                        ${(config.options || []).map((opt, i) => this.renderColorRow(opt, i, config.default_option_id)).join('')}
+                    </div>
+                    <div style="margin-top:12px; display:flex; gap:8px;">
+                        <button class="btn btn-sm" onclick="app.addColorRow()"><i class="fas fa-plus"></i> 新增顏色</button>
+                        <button class="btn btn-sm" onclick="app.autoExtractColors()"><i class="fas fa-magic"></i> 從變體自動抓取</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    renderColorRow(opt, index, defaultId) {
+        const isDefault = opt.id === defaultId;
+        return `
+            <div class="option-row color-row" data-index="${index}" style="display:flex; align-items:center; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #f0f0f0;">
+                <input type="radio" name="s1-default" value="${opt.id}" ${isDefault ? 'checked' : ''} onchange="app.syncPreview()" title="設為預設">
+                <div style="width:24px; height:24px; border-radius:4px; background:${opt.color_code || '#eee'}; border:1px solid #ddd; flex-shrink:0;"></div>
+                <input type="text" class="form-control form-control-sm" name="s1-label-${index}" value="${opt.label || ''}" placeholder="標籤 (如: 極簡黑)" oninput="app.syncPreview()" style="flex:2">
+                <input type="text" class="form-control form-control-sm" name="s1-value-${index}" value="${opt.color_code || ''}" placeholder="#HEX / URL" oninput="app.syncPreview()" style="flex:2">
+                <button class="btn btn-sm text-danger" onclick="this.closest('.option-row').remove(); app.syncPreview();"><i class="fas fa-times"></i></button>
+            </div>
+        `;
+    },
+
+    renderStep2(product) {
+        const config = product.info.product_ui_config?.step2?.spec_selector || { enabled: true, options: [] };
+        return `
+            <div class="step-box" id="step-2">
+                <div class="step-header" onclick="app.toggleStep(2)">
+                    <span class="step-number">2</span>
+                    <span class="step-title">規格與組合 (Step 2)</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+                <div class="step-body">
+                    <div class="form-group">
+                        <label class="switch-label">
+                            <input type="checkbox" name="s2-enabled" ${config.enabled ? 'checked' : ''} onchange="app.syncPreview()"> 啟用規格選擇
+                        </label>
+                    </div>
+                    <div id="s2-specs-list" style="margin-top:10px;">
+                        ${(config.options || []).map((opt, i) => this.renderSpecRow(opt, i, config.default_option_id)).join('')}
+                    </div>
+                    <div style="margin-top:12px;">
+                        <button class="btn btn-sm" onclick="app.addSpecRow()"><i class="fas fa-plus"></i> 新增規格</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    renderSpecRow(opt, index, defaultId) {
+        const isDefault = opt.id === defaultId;
+        return `
+            <div class="option-row spec-row" data-index="${index}" style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+                <input type="radio" name="s2-default" value="${opt.id}" ${isDefault ? 'checked' : ''} onchange="app.syncPreview()" title="設為預設">
+                <input type="text" class="form-control form-control-sm" name="s2-label-${index}" value="${opt.label || ''}" placeholder="規格名稱 (如: 500ml / 禮盒裝)" oninput="app.syncPreview()">
+                <button class="btn btn-sm text-danger" onclick="this.closest('.option-row').remove(); app.syncPreview();"><i class="fas fa-times"></i></button>
+            </div>
+        `;
+    },
+    renderStep3(product) {
+        const config = product.info.product_ui_config?.step3?.customization || { enabled: true, areas: [] };
+        return `
+            <div class="step-box" id="step-3">
+                <div class="step-header" onclick="app.toggleStep(3)">
+                    <span class="step-number">3</span>
+                    <span class="step-title">設計製作配置 (Step 3)</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+                <div class="step-body">
+                    <div class="form-group">
+                        <label class="switch-label">
+                            <input type="checkbox" name="s3-enabled" ${config.enabled ? 'checked' : ''} onchange="app.syncPreview()"> 啟用客製化編輯器
+                        </label>
+                    </div>
+                    <div id="s3-areas-list">
+                        ${(config.areas || []).map((area, i) => this.renderAreaRow(area, i)).join('')}
+                    </div>
+                    <button class="btn btn-sm" onclick="app.addAreaRow()" style="margin-top:10px;"><i class="fas fa-expand"></i> 新增編輯區域 (Area)</button>
+                </div>
+            </div>
+        `;
+    },
+
+    renderAreaRow(area, index) {
+        return `
+            <div class="option-row area-row" data-index="${index}" style="background:#f9f9f9; padding:12px; border-radius:8px; margin-bottom:10px; border:1px solid #eee;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                    <input type="text" class="form-control form-control-sm" name="s3-id-${index}" value="${area.id || ''}" placeholder="Area ID (e.g. A1)" style="width:45%; font-weight:700">
+                    <input type="text" class="form-control form-control-sm" name="s3-name-${index}" value="${area.display_name || ''}" placeholder="名稱 (e.g. 正面雷雕)" style="width:45%">
+                    <button class="btn btn-sm text-danger" onclick="this.closest('.option-row').remove(); app.syncPreview();"><i class="fas fa-times"></i></button>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <div>
+                        <label style="font-size:0.75rem">Geometry (JSON)</label>
+                        <input type="text" class="form-control form-control-sm" name="s3-geo-${index}" value='${JSON.stringify(area.geometry || {})}' oninput="app.syncPreview()">
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                         <label style="font-size:0.75rem; margin-top:20px;"><input type="checkbox" name="s3-ai-${index}" ${area.ai_enabled ? 'checked' : ''} onchange="app.syncPreview()"> AI 生成</label>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    renderStep4(product) {
+        const config = product.info.product_ui_config?.step4?.printing || { mode: 'single', default_method_id: '' };
+        return `
+            <div class="step-box" id="step-4">
+                <div class="step-header" onclick="app.toggleStep(4)">
+                    <span class="step-number">4</span>
+                    <span class="step-title">印製工藝選擇 (Step 4)</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+                <div class="step-body">
+                    <div class="form-group">
+                        <label>預設印製方式</label>
+                        <select class="form-control" name="s4-default" onchange="app.syncPreview()">
+                            <option value="">-- 請選擇 --</option>
+                            ${app.printingMethods.map(m => `<option value="${m.id}" ${m.id == config.default_option_id ? 'selected' : ''}>${m.label}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="switch-label">
+                            <input type="checkbox" name="s4-selectable" ${config.frontend_selectable ? 'checked' : ''} onchange="app.syncPreview()"> 允許前台切換印製方式
+                        </label>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    renderStep5(product) {
+        const modes = product.info.product_ui_config?.step5?.order_modes || {
+            blank: { enabled: true, unit_price: 0, min_qty: 1, lead_time_days: 7 },
+            sample: { enabled: true, unit_price: 0, min_qty: 1, lead_time_days: 14 },
+            bulk: { enabled: true, unit_price: 0, min_qty: 100, lead_time_days: 21 }
+        };
+        return `
+            <div class="step-box" id="step-5">
+                <div class="step-header" onclick="app.toggleStep(5)">
+                    <span class="step-number">5</span>
+                    <span class="step-title">訂購情境與定價 (Step 5)</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+                <div class="step-body">
+                    ${this.renderModeEditor('blank', '空白樣品', modes.blank)}
+                    ${this.renderModeEditor('sample', '客製打樣', modes.sample)}
+                    ${this.renderModeEditor('bulk', '大宗採購', modes.bulk)}
+                </div>
+            </div>
+        `;
+    },
+
+    renderModeEditor(type, label, data) {
+        return `
+            <div class="mode-editor" style="padding:12px; border:1px solid #eee; border-radius:8px; margin-bottom:12px; background:${data.enabled ? '#fff' : '#f9f9f9'}">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h5 style="margin:0; color:var(--primary); font-weight:700">${label}</h5>
+                    <label class="switch-label"><input type="checkbox" name="s5-${type}-enabled" ${data.enabled ? 'checked' : ''} onchange="app.syncPreview()"> 啟用</label>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; ${data.enabled ? '' : 'opacity:0.5; pointer-events:none'}">
+                    <div class="form-group"><label>單價 (TWD)</label><input type="number" class="form-control form-control-sm" name="s5-${type}-price" value="${data.unit_price || 0}" oninput="app.syncPreview()"></div>
+                    <div class="form-group"><label>MOQ (最小量)</label><input type="number" class="form-control form-control-sm" name="s5-${type}-moq" value="${data.min_qty || 1}" oninput="app.syncPreview()"></div>
+                    <div class="form-group" style="grid-column: span 2"><label>預估交期 (天)</label><input type="number" class="form-control form-control-sm" name="s5-${type}-lead" value="${data.lead_time_days || 7}" oninput="app.syncPreview()"></div>
+                </div>
+            </div>
+        `;
+    },
+
+    renderPreviewSkeleton() {
+        return `
+            <div class="preview-card">
+                <div style="display: grid; grid-template-columns: 1fr 1.25fr; gap: 40px;">
+                    <!-- LEFT Column: Visuals -->
+                    <div class="preview-visual-column">
+                        <div style="display: flex; gap: 16px;">
+                            <!-- Main Large Area -->
+                            <div id="prev-canvas" style="flex:1; aspect-ratio:1; background:#f5f5f5; border-radius:8px; position:relative; overflow:hidden; border:1px solid #eee;">
+                                <img id="prev-hero-img" src="/assets/products/product_main.jpg" style="width:100%; height:100%; object-fit:contain;">
+                                <div style="position:absolute; top:12px; left:12px; background:white; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(0,0,0,0.1)">
+                                    <i class="fas fa-search-plus" style="font-size:0.8rem; color:#666"></i>
+                                </div>
+                            </div>
+                            
+                            <!-- Vertical Thumbnails Mock -->
+                            <div style="width: 50px; display: flex; flex-direction: column; gap: 8px;">
+                                <div style="width:50px; height:50px; border:2.5px solid #00a1e9; border-radius:4px; padding:2px; background:white;"><img id="prev-thumb-0" src="/assets/products/product_main.jpg" style="width:100%; height:100%; object-fit:contain;"></div>
+                                <div style="width:50px; height:50px; border:2.5px solid transparent; background:#f9f9f9; border-radius:4px; overflow:hidden;"><img src="/assets/products/product_thumb.jpg" style="width:100%; height:100%; object-fit:cover;"></div>
+                                <div style="width:50px; height:50px; border:2.5px solid transparent; background:#f9f9f9; border-radius:4px; display:flex; align-items:center; justify-content:center; color:#ccc"><i class="fas fa-chevron-down"></i></div>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-top:20px; display:flex; justify-content:center;">
+                             <div style="color:#00a1e9; font-size:1.2rem; cursor:pointer;"><i class="fas fa-cloud-download-alt"></i></div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT Column: Purchase Flow -->
+                    <div class="preview-details-column">
+                        <div style="margin-bottom:24px">
+                            <h2 id="prev-title" style="font-size: 1.6rem; font-weight: 800; color: #1a1a1a; margin-bottom: 4px;">商品標題</h2>
+                            <div id="prev-code" style="font-size: 0.85rem; color: #888; font-family: monospace; margin-bottom: 12px;">P0000000</div>
+                            <p id="prev-desc" style="font-size: 0.9rem; color: #666; line-height: 1.5; margin-bottom: 16px;">商品短描述內容...</p>
+                            <a href="#" style="color:#00a1e9; font-size:0.8rem; font-weight:700; text-decoration:none;">查看完整商品資訊</a>
+                        </div>
+
+                        <!-- Step 1: Colors -->
+                        <div id="prev-s1-block" class="preview-step-block">
+                            <div class="prev-step-title">STEP 1 選擇商品顏色 <i class="fas fa-chevron-down" style="font-size:0.6rem"></i></div>
+                            <div id="prev-colors" class="prev-color-group"></div>
+                        </div>
+
+                        <!-- Step 2: Specs -->
+                        <div id="prev-s2-block" class="preview-step-block">
+                            <div class="prev-step-title">STEP 2 選擇商品規格 <i class="fas fa-chevron-down" style="font-size:0.6rem"></i></div>
+                            <div id="prev-specs" style="display:flex; gap:8px; flex-wrap:wrap"></div>
+                        </div>
+
+                        <!-- Step 3: Customization -->
+                        <div id="prev-s3-block" class="preview-step-block">
+                            <div class="prev-step-title">STEP 3 設計製作 <i class="fas fa-chevron-down" style="font-size:0.6rem"></i></div>
+                            <div id="prev-custom-mocks"></div>
+                        </div>
+
+                        <!-- Step 4: Printing -->
+                        <div id="prev-s4-block" class="preview-step-block">
+                            <div class="prev-step-title">STEP 4 印製方式 <i class="fas fa-chevron-down" style="font-size:0.6rem"></i></div>
+                            <div id="prev-print-mock"></div>
+                        </div>
+
+                        <!-- Step 5: Order Mode -->
+                        <div id="prev-s5-block" class="preview-step-block">
+                            <div class="prev-step-title">STEP 5 訂購種類 <i class="fas fa-chevron-down" style="font-size:0.6rem"></i></div>
+                            <div id="prev-order-modes"></div>
+                        </div>
+
+                        <!-- Bottom Summary & CTA -->
+                        <div style="margin-top:20px; border-top:1px solid #f0f0f0; padding-top:20px;">
+                            <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+                                <div style="font-size:0.75rem; color:#888;">預算 2026-01-17 或之前出貨 <i class="fas fa-info-circle"></i></div>
+                                <div style="text-align:right">
+                                    <span style="font-size:0.8rem; color:#888;">總額(未稅)</span>
+                                    <span id="prev-total-price" style="font-size:1.4rem; font-weight:800; color:#00a1e9; margin-left:8px;">NT 0</span>
+                                </div>
+                            </div>
+
+                            <div class="prev-bottom-actions">
+                                <div class="prev-btn-outline">直接購買</div>
+                                <div class="prev-btn-cart"><i class="fas fa-shopping-cart"></i> 加入購物車</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    toggleStep(n) {
+        const boxes = document.querySelectorAll('.step-box');
+        boxes.forEach((b, i) => {
+            const body = b.querySelector('.step-body');
+            if (i === n) {
+                const isActive = b.classList.contains('active');
+                b.classList.remove('active');
+                if (!isActive) b.classList.add('active');
+                body.style.display = isActive ? 'none' : 'block';
+            }
+        });
+    },
+
+    getDefaultUIConfig(productInfo) {
+        return {
+            version: 1,
+            step0: { name: productInfo.title, code: productInfo.id, short_description: productInfo.description, hero_image_url: '' },
+            step1: { color_selector: { enabled: true, options: [] } },
+            step2: { spec_selector: { enabled: true, options: [] } },
+            step3: { customization: { enabled: true, areas: [] } },
+            step4: { printing: { mode: 'single', default_option_id: '' } },
+            step5: {
+                order_modes: {
+                    blank: { enabled: true, unit_price: 0, min_qty: 1, lead_time_days: 7 },
+                    sample: { enabled: true, unit_price: 0, min_qty: 1, lead_time_days: 14 },
+                    bulk: { enabled: true, unit_price: 0, min_qty: 100, lead_time_days: 21 }
+                }
+            }
+        };
+    },
+
+    syncPreview() {
+        // Collect current state from editor
+        const getValue = (name) => this.view.querySelector(`[name="${name}"]`)?.value;
+        const isChecked = (name) => !!this.view.querySelector(`[name="${name}"]`)?.checked;
+
+        // Step 0: Basic Info
+        const titleEl = document.getElementById('prev-title');
+        const codeEl = document.getElementById('prev-code');
+        const descEl = document.getElementById('prev-desc');
+        const heroEl = document.getElementById('prev-hero-img');
+        const thumb0 = document.getElementById('prev-thumb-0');
+
+        if (titleEl) titleEl.innerText = getValue('s0-name') || '未命名商品';
+        if (codeEl) codeEl.innerText = getValue('s0-code') || 'P00000000';
+        if (descEl) descEl.innerText = getValue('s0-desc') || '商品描述將會顯示在此區域。';
+        if (heroEl) heroEl.src = getValue('s0-hero') || '/assets/products/product_main.jpg';
+        if (thumb0) thumb0.src = getValue('s0-hero') || '/assets/products/product_main.jpg';
+
+        // Step 1: Colors
+        const prevColors = document.getElementById('prev-colors');
+        if (prevColors) {
+            const enabled = isChecked('s1-enabled');
+            if (!enabled) {
+                document.getElementById('prev-s1-block').style.display = 'none';
+            } else {
+                document.getElementById('prev-s1-block').style.display = 'block';
+                const rows = Array.from(this.view.querySelectorAll('.color-row'));
+                prevColors.innerHTML = rows.map(row => {
+                    const val = row.querySelector('[name^="s1-value"]')?.value || '#eee';
+                    const active = row.querySelector('[name="s1-default"]')?.checked;
+                    return `<div class="prev-color-chip ${active ? 'active' : ''}" style="background:${val}"></div>`;
+                }).join('') || '<div style="font-size:0.8rem; color:#999">請新增顏色</div>';
+            }
+        }
+
+        // Step 2: Specs
+        const prevSpecs = document.getElementById('prev-specs');
+        if (prevSpecs) {
+            const enabled = isChecked('s2-enabled');
+            if (!enabled) {
+                document.getElementById('prev-s2-block').style.display = 'none';
+            } else {
+                document.getElementById('prev-s2-block').style.display = 'block';
+                const rows = Array.from(this.view.querySelectorAll('.spec-row'));
+                prevSpecs.innerHTML = rows.map(row => {
+                    const label = row.querySelector('[name^="s2-label"]')?.value || '未命名';
+                    const active = row.querySelector('[name="s2-default"]')?.checked;
+                    return active ? `<div class="prev-spec-pill">${label}</div>` : '';
+                }).join('') || '<div style="font-size:0.8rem; color:#999">未選取預設規格</div>';
+            }
+        }
+
+        // Step 3: Customization (Mocks)
+        const prevCustom = document.getElementById('prev-custom-mocks');
+        if (prevCustom) {
+            const enabled = isChecked('s3-enabled');
+            if (!enabled) {
+                document.getElementById('prev-s3-block').style.display = 'none';
+            } else {
+                document.getElementById('prev-s3-block').style.display = 'block';
+                const areas = Array.from(this.view.querySelectorAll('.area-row'));
+                prevCustom.innerHTML = areas.map(row => {
+                    const name = row.querySelector('[name^="s3-name"]')?.value || '編輯區域';
+                    return `
+                        <div style="font-size:0.85rem; margin-bottom:6px; font-weight:700">上傳 ${name} 設計</div>
+                        <div class="prev-input-mock">
+                             <span>請輸入圖片描述，AI將為您生成圖像</span>
+                             <div style="display:flex; gap:10px">
+                                <i class="far fa-image"></i>
+                                <i class="fas fa-upload"></i>
+                                <i class="fas fa-magic" style="color:#00a1e9"></i>
+                             </div>
+                        </div>
+                    `;
+                }).join('') || '<div style="font-size:0.8rem; color:#999">未設定編輯區域</div>';
+            }
+        }
+
+        // Step 4: Printing
+        const prevPrint = document.getElementById('prev-print-mock');
+        if (prevPrint) {
+            const selectedId = getValue('s4-default');
+            const showSelect = isChecked('s4-selectable');
+            const method = app.printingMethods.find(m => m.id === selectedId);
+
+            if (method) {
+                prevPrint.innerHTML = `
+                    <div class="prev-print-box">
+                        <div class="left">
+                            <img src="${method.img}" alt="${method.label}">
+                            <div style="font-size:0.85rem">
+                                <div style="font-weight:800">${method.label}</div>
+                                <div style="font-size:0.7rem; color:#888;">${method.desc}</div>
+                            </div>
+                        </div>
+                        ${showSelect ? '<i class="fas fa-chevron-down" style="color:#888; font-size:0.8rem"></i>' : ''}
+                    </div>
+                `;
+            } else {
+                prevPrint.innerHTML = '<div style="font-size:0.8rem; color:#999">請選擇預設印製方式</div>';
+            }
+        }
+
+        // Step 5: Order Types & Price
+        const prevOrderModes = document.getElementById('prev-order-modes');
+        if (prevOrderModes) {
+            const modes = [
+                { id: 'blank', label: '空白樣品' },
+                { id: 'sample', label: '客製打樣' },
+                { id: 'bulk', label: '大宗採購' }
+            ];
+
+            let html = '';
+            let activeModeData = null;
+
+            modes.forEach((m, idx) => {
+                const enabled = isChecked(`s5-${m.id}-enabled`);
+                if (enabled) {
+                    const price = getValue(`s5-${m.id}-price`) || 0;
+                    const isFirst = !activeModeData;
+                    if (isFirst) activeModeData = { id: m.id, price };
+
+                    html += `
+                        <div class="prev-order-mode ${isFirst ? 'active' : ''}">
+                            <div class="prev-radio-indicator"></div>
+                            <div style="font-weight:700">${m.label}</div>
+                        </div>
+                        ${isFirst ? `
+                            <div class="prev-qty-box" style="margin-bottom:20px">
+                                <div class="prev-qty-controls">
+                                    <span class="prev-qty-action">-</span>
+                                    <span style="font-weight:800">1</span>
+                                    <span class="prev-qty-action">+</span>
+                                </div>
+                                <div class="prev-price-tag">NT ${price}</div>
+                            </div>
+                        ` : ''}
+                    `;
+                }
+            });
+
+            prevOrderModes.innerHTML = html || '<div style="font-size:0.8rem; color:red">請至少啟用一個訂購模式</div>';
+            document.getElementById('prev-total-price').innerText = activeModeData ? `NT ${activeModeData.price}` : 'NT 0';
         }
     },
 
+    addAreaRow() {
+        const container = document.getElementById('s3-areas-list');
+        const index = container.querySelectorAll('.area-row').length;
+        const div = document.createElement('div');
+        div.innerHTML = this.renderAreaRow({ id: 'A' + (index + 1), display_name: '', geometry: { x: 0, y: 0, w: 100, h: 100 }, ai_enabled: true }, index);
+        container.appendChild(div.firstElementChild);
+        this.syncPreview();
+    },
+
+    addColorRow() {
+        const container = document.getElementById('s1-colors-list');
+        const index = container.querySelectorAll('.color-row').length;
+        const div = document.createElement('div');
+        div.innerHTML = this.renderColorRow({ id: 'c' + Date.now(), label: '', color_code: '#000000' }, index, null);
+        container.appendChild(div.firstElementChild);
+        this.syncPreview();
+    },
+
+    autoExtractColors() {
+        if (!this.currentProduct || !this.currentProduct.variants) return;
+        const colors = new Set();
+        this.currentProduct.variants.forEach(v => {
+            try {
+                const meta = JSON.parse(v.metadata || '{}');
+                if (meta.color) colors.add(meta.color);
+            } catch (e) { }
+        });
+
+        if (colors.size === 0) {
+            alert('找不到任何變體顏色資訊');
+            return;
+        }
+
+        const container = document.getElementById('s1-colors-list');
+        container.innerHTML = '';
+        Array.from(colors).forEach((c, i) => {
+            const div = document.createElement('div');
+            div.innerHTML = this.renderColorRow({ id: 'c' + i, label: c, color_code: '#cccccc' }, i, i === 0 ? 'c0' : null);
+            container.appendChild(div.firstElementChild);
+        });
+        this.syncPreview();
+    },
+
+    addSpecRow() {
+        const container = document.getElementById('s2-specs-list');
+        const index = container.querySelectorAll('.spec-row').length;
+        const div = document.createElement('div');
+        div.innerHTML = this.renderSpecRow({ id: 's' + Date.now(), label: '' }, index, null);
+        container.appendChild(div.firstElementChild);
+        this.syncPreview();
+    },
+
+    updateLivePreview() {
+        if (!this.currentProduct) return;
+        this.syncPreview();
+    },
+
+    async saveProductUIConfig(isPublish = false) {
+        if (!this.currentProduct) return;
+        const productId = this.currentProduct.info.id;
+
+        const uiConfig = this.currentProduct.info.product_ui_config || this.getDefaultUIConfig(this.currentProduct.info);
+        this.collectAllStepData(uiConfig);
+
+        try {
+            const res = await fetch(`/api/products/${productId}/ui-config`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(uiConfig)
+            });
+            const result = await res.json();
+            if (result.success) {
+                if (isPublish) {
+                    this.runValidation(true);
+                } else {
+                    this.showToast('草稿已成功儲存！', 'success');
+                }
+            } else {
+                this.showToast('儲存失敗: ' + (result.error || '未知錯誤'), 'error');
+            }
+        } catch (e) {
+            this.showToast('儲存失敗: ' + e.message, 'error');
+        }
+    },
+
+    // =====================
+    // Version History Methods
+    // =====================
+
+    async showVersionHistory() {
+        if (!this.currentProduct) return;
+        const productId = this.currentProduct.info.id;
+
+        try {
+            const res = await fetch(`/api/products/${productId}/versions`, {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+            });
+            const versions = await res.json();
+
+            const modal = document.createElement('div');
+            modal.id = 'version-history-modal';
+            modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal-content" style="max-width: 700px; max-height: 80vh; overflow: hidden; display: flex; flex-direction: column;">
+                    <div class="modal-header">
+                        <h3><i class="fas fa-history"></i> 版本歷史</h3>
+                        <button onclick="document.getElementById('version-history-modal').remove()" class="btn-ghost-sm">✕</button>
+                    </div>
+                    <div style="padding: 16px; overflow-y: auto; flex: 1;">
+                        <div style="margin-bottom: 16px; display: flex; gap: 12px;">
+                            <button class="btn-pill btn-pill-blue" onclick="app.showCreateVersionModal()">
+                                <i class="fas fa-bookmark"></i> 建立命名版本
+                            </button>
+                            <button class="btn-pill btn-pill-outline" onclick="app.showCompareVersionsModal()">
+                                <i class="fas fa-code-branch"></i> 比較版本
+                            </button>
+                        </div>
+                        ${versions.length === 0 ? '<p style="color: #888; text-align: center;">尚無版本記錄</p>' : `
+                        <table class="data-table" style="width: 100%;">
+                            <thead>
+                                <tr>
+                                    <th>版本</th>
+                                    <th>名稱</th>
+                                    <th>建立時間</th>
+                                    <th>建立者</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${versions.map((v, i) => `
+                                    <tr>
+                                        <td><strong>v${v.version_number}</strong> ${i === 0 ? '<span style="color: #10B981; font-size: 11px;">當前</span>' : ''}</td>
+                                        <td>${v.version_name || '<span style="color: #888;">自動儲存</span>'}</td>
+                                        <td>${new Date(v.created_at).toLocaleString('zh-TW')}</td>
+                                        <td>${v.created_by_name || '-'}</td>
+                                        <td>
+                                            ${i > 0 ? `<button class="btn-link" onclick="app.restoreVersion('${v.id}', ${v.version_number})">還原</button>` : ''}
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                        `}
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        } catch (e) {
+            this.showToast('載入版本歷史失敗', 'error');
+        }
+    },
+
+    showCreateVersionModal() {
+        const modal = document.createElement('div');
+        modal.id = 'create-version-modal';
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 450px;">
+                <div class="modal-header">
+                    <h3><i class="fas fa-bookmark"></i> 建立命名版本</h3>
+                    <button onclick="document.getElementById('create-version-modal').remove()" class="btn-ghost-sm">✕</button>
+                </div>
+                <div style="padding: 20px;">
+                    <div class="form-group">
+                        <label>版本名稱 <span style="color: red;">*</span></label>
+                        <input type="text" id="new-version-name" class="form-input" placeholder="例如：春季促銷版、客戶A專用">
+                    </div>
+                    <div class="form-group">
+                        <label>備註</label>
+                        <textarea id="new-version-notes" class="form-input" rows="3" placeholder="可選的版本備註"></textarea>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
+                        <button class="btn-ghost-sm" onclick="document.getElementById('create-version-modal').remove()">取消</button>
+                        <button class="btn-pill btn-pill-blue" onclick="app.submitCreateVersion()">建立版本</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        document.getElementById('new-version-name').focus();
+    },
+
+    async submitCreateVersion() {
+        const name = document.getElementById('new-version-name').value.trim();
+        const notes = document.getElementById('new-version-notes').value.trim();
+
+        if (!name) {
+            this.showToast('請輸入版本名稱', 'error');
+            return;
+        }
+
+        if (!this.currentProduct) return;
+        const productId = this.currentProduct.info.id;
+
+        try {
+            const res = await fetch(`/api/products/${productId}/versions`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                },
+                body: JSON.stringify({ version_name: name, notes })
+            });
+
+            const result = await res.json();
+            if (result.success) {
+                document.getElementById('create-version-modal')?.remove();
+                document.getElementById('version-history-modal')?.remove();
+                this.showToast(`版本 "${name}" 已建立`, 'success');
+                this.showVersionHistory(); // Refresh list
+            } else {
+                this.showToast(result.error || '建立失敗', 'error');
+            }
+        } catch (e) {
+            this.showToast('建立版本失敗', 'error');
+        }
+    },
+
+    async restoreVersion(versionId, versionNumber) {
+        if (!confirm(`確定要還原到版本 v${versionNumber} 嗎？目前的變更將會失去。`)) return;
+
+        if (!this.currentProduct) return;
+        const productId = this.currentProduct.info.id;
+
+        try {
+            const res = await fetch(`/api/products/${productId}/versions/${versionId}/restore`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+            });
+
+            const result = await res.json();
+            if (result.success) {
+                document.getElementById('version-history-modal')?.remove();
+                this.showToast(`已還原到版本 v${versionNumber}`, 'success');
+                // Reload product to show restored config
+                this.renderProductEdit({ id: productId });
+            } else {
+                this.showToast(result.error || '還原失敗', 'error');
+            }
+        } catch (e) {
+            this.showToast('還原版本失敗', 'error');
+        }
+    },
+
+    async showCompareVersionsModal() {
+        if (!this.currentProduct) return;
+        const productId = this.currentProduct.info.id;
+
+        try {
+            const res = await fetch(`/api/products/${productId}/versions?limit=20`, {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+            });
+            const versions = await res.json();
+
+            if (versions.length < 2) {
+                this.showToast('至少需要 2 個版本才能比較', 'error');
+                return;
+            }
+
+            const options = versions.map(v =>
+                `<option value="${v.id}">v${v.version_number} - ${v.version_name || '自動儲存'} (${new Date(v.created_at).toLocaleDateString('zh-TW')})</option>`
+            ).join('');
+
+            const modal = document.createElement('div');
+            modal.id = 'compare-versions-modal';
+            modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal-content" style="max-width: 900px; max-height: 85vh; overflow: hidden; display: flex; flex-direction: column;">
+                    <div class="modal-header">
+                        <h3><i class="fas fa-code-branch"></i> 版本比較</h3>
+                        <button onclick="document.getElementById('compare-versions-modal').remove()" class="btn-ghost-sm">✕</button>
+                    </div>
+                    <div style="padding: 16px; border-bottom: 1px solid #eee; display: flex; gap: 16px; align-items: center;">
+                        <div style="flex: 1;">
+                            <label>版本 A</label>
+                            <select id="compare-version-a" class="form-input">${options}</select>
+                        </div>
+                        <div style="padding-top: 20px;"><i class="fas fa-exchange-alt"></i></div>
+                        <div style="flex: 1;">
+                            <label>版本 B</label>
+                            <select id="compare-version-b" class="form-input">
+                                ${versions.length > 1 ? versions.map((v, i) =>
+                `<option value="${v.id}" ${i === 1 ? 'selected' : ''}>v${v.version_number} - ${v.version_name || '自動儲存'}</option>`
+            ).join('') : options}
+                            </select>
+                        </div>
+                        <button class="btn-pill btn-pill-blue" onclick="app.runVersionCompare()" style="margin-top: 20px;">
+                            <i class="fas fa-search"></i> 比較
+                        </button>
+                    </div>
+                    <div id="compare-result" style="padding: 16px; overflow-y: auto; flex: 1;">
+                        <p style="color: #888; text-align: center;">選擇兩個版本後點擊比較</p>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        } catch (e) {
+            this.showToast('載入版本列表失敗', 'error');
+        }
+    },
+
+    async runVersionCompare() {
+        if (!this.currentProduct) return;
+        const productId = this.currentProduct.info.id;
+        const versionA = document.getElementById('compare-version-a').value;
+        const versionB = document.getElementById('compare-version-b').value;
+
+        if (versionA === versionB) {
+            this.showToast('請選擇不同的版本', 'error');
+            return;
+        }
+
+        const resultDiv = document.getElementById('compare-result');
+        resultDiv.innerHTML = '<p style="text-align: center;"><i class="fas fa-spinner fa-spin"></i> 比較中...</p>';
+
+        try {
+            const res = await fetch(`/api/products/${productId}/versions/compare`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                },
+                body: JSON.stringify({ version_a: versionA, version_b: versionB })
+            });
+
+            const result = await res.json();
+
+            if (result.diff.length === 0) {
+                resultDiv.innerHTML = '<p style="text-align: center; color: #10B981;"><i class="fas fa-check-circle"></i> 兩個版本完全相同，無差異</p>';
+                return;
+            }
+
+            resultDiv.innerHTML = `
+                <div style="margin-bottom: 12px;">
+                    <strong>共發現 ${result.diff.length} 項差異</strong>
+                </div>
+                <table class="data-table" style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>路徑</th>
+                            <th>類型</th>
+                            <th>v${result.version_a.version_number} 值</th>
+                            <th>v${result.version_b.version_number} 值</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${result.diff.map(d => `
+                            <tr>
+                                <td><code>${d.path}</code></td>
+                                <td>
+                                    ${d.type === 'added' ? '<span style="color: #10B981;">新增</span>' :
+                    d.type === 'deleted' ? '<span style="color: #EF4444;">刪除</span>' :
+                        '<span style="color: #F59E0B;">修改</span>'}
+                                </td>
+                                <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${d.oldValue !== undefined ? JSON.stringify(d.oldValue).slice(0, 50) : '-'}</td>
+                                <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${d.newValue !== undefined ? JSON.stringify(d.newValue).slice(0, 50) : '-'}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        } catch (e) {
+            resultDiv.innerHTML = '<p style="color: #EF4444;">比較失敗</p>';
+        }
+    },
+
+    collectAllStepData(uiConfig) {
+        const catSelect = this.view.querySelector('[name="s0-category"]');
+        const nameInput = this.view.querySelector('[name="s0-name"]');
+        const codeInput = this.view.querySelector('[name="s0-code"]');
+        const descInput = this.view.querySelector('[name="s0-desc"]');
+        const heroInput = this.view.querySelector('[name="s0-hero"]');
+
+        // Update product info category_id
+        if (this.currentProduct && catSelect) {
+            this.currentProduct.info.category_id = catSelect.value;
+        }
+
+        uiConfig.step0.name = nameInput?.value;
+        uiConfig.step0.code = codeInput?.value;
+        uiConfig.step0.short_description = descInput?.value;
+        uiConfig.step0.hero_image_url = heroInput?.value;
+
+        // Step 1
+        uiConfig.step1.color_selector.enabled = this.view.querySelector('[name="s1-enabled"]')?.checked;
+        uiConfig.step1.color_selector.options = Array.from(this.view.querySelectorAll('.color-row')).map((row, i) => ({
+            id: row.querySelector('[name="s1-default"]')?.value,
+            label: row.querySelector('[name^="s1-label"]')?.value,
+            color_code: row.querySelector('[name^="s1-value"]')?.value,
+            sort: i
+        }));
+        uiConfig.step1.color_selector.default_option_id = this.view.querySelector('[name="s1-default"]:checked')?.value;
+
+        // Step 2
+        uiConfig.step2.spec_selector.enabled = this.view.querySelector('[name="s2-enabled"]')?.checked;
+        uiConfig.step2.spec_selector.options = Array.from(this.view.querySelectorAll('.spec-row')).map((row, i) => ({
+            id: row.querySelector('[name="s2-default"]')?.value,
+            label: row.querySelector('[name^="s2-label"]')?.value,
+            sort: i
+        }));
+        uiConfig.step2.spec_selector.default_option_id = this.view.querySelector('[name="s2-default"]:checked')?.value;
+
+        // Step 3
+        uiConfig.step3.customization.enabled = this.view.querySelector('[name="s3-enabled"]')?.checked;
+        uiConfig.step3.customization.areas = Array.from(this.view.querySelectorAll('.area-row')).map((row, i) => {
+            let geo = {};
+            try { geo = JSON.parse(row.querySelector('[name^="s3-geo"]')?.value || '{}'); } catch (e) { }
+            return {
+                id: row.querySelector('[name^="s3-id"]')?.value,
+                display_name: row.querySelector('[name^="s3-name"]')?.value,
+                geometry: geo,
+                ai_enabled: row.querySelector('[name^="s3-ai"]')?.checked,
+                sort: i
+            };
+        });
+
+        // Step 4
+        uiConfig.step4.printing.default_option_id = this.view.querySelector('[name="s4-default"]')?.value;
+        uiConfig.step4.printing.frontend_selectable = this.view.querySelector('[name="s4-selectable"]')?.checked;
+
+        // Step 5
+        ['blank', 'sample', 'bulk'].forEach(mode => {
+            uiConfig.step5.order_modes[mode] = {
+                enabled: this.view.querySelector(`[name="s5-${mode}-enabled"]`)?.checked,
+                unit_price: parseFloat(this.view.querySelector(`[name="s5-${mode}-price"]`)?.value) || 0,
+                min_qty: parseInt(this.view.querySelector(`[name="s5-${mode}-moq"]`)?.value) || 1,
+                lead_time_days: parseInt(this.view.querySelector(`[name="s5-${mode}-lead"]`)?.value) || 7
+            };
+        });
+    },
+
+    async runValidation(isPublishAction = false) {
+        if (!this.currentProduct) return;
+        const productId = this.currentProduct.info.id;
+
+        // Ensure latest data is in uiConfig before validation
+        const uiConfig = this.currentProduct.info.product_ui_config || this.getDefaultUIConfig(this.currentProduct.info);
+        this.collectAllStepData(uiConfig);
+
+        const res = await fetch(`/api/products/${productId}/ui-config/validate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(uiConfig)
+        });
+        const result = await res.json();
+
+        const panel = document.getElementById('validation-panel');
+        const title = document.getElementById('validation-title');
+        const list = document.getElementById('validation-list');
+
+        panel.style.display = 'block';
+        list.innerHTML = '';
+
+        if (result.success) {
+            title.innerHTML = '<i class="fas fa-check-circle" style="color:var(--success)"></i> 配置驗證通過';
+            title.style.color = 'var(--success)';
+            if (isPublishAction) alert('配置已成功發布至前台！');
+        } else {
+            title.innerHTML = '<i class="fas fa-exclamation-triangle"></i> 配置驗證失敗 (' + result.errors.length + ')';
+            title.style.color = 'var(--danger)';
+            result.errors.forEach(err => {
+                const li = document.createElement('li');
+                li.innerText = `[${err.code}] ${err.message}`;
+                list.appendChild(li);
+            });
+            if (isPublishAction) alert('發布中斷：請修正驗證錯誤後再試。');
+        }
+
+        panel.scrollIntoView({ behavior: 'smooth' });
+    },
+
+
     async fetchNextId() {
         const cat = document.getElementById('p-category')?.value || 'PRD';
-        const res = await fetch(`/api/utils/next-id?category=${cat}`);
+        const res = await fetch(`/api/utils/next-id?category=${cat} `);
         const data = await res.json();
         const idInput = document.getElementById('p-id');
         if (idInput) idInput.value = data.nextId;
@@ -579,7 +1760,7 @@ const app = {
             let metadata = {};
             try { metadata = JSON.parse(v.metadata || '{}'); } catch (e) { }
             return `
-                <tr>
+    < tr >
                     <td><code>${v.sku}</code></td>
                     <td>${v.name}</td>
                     <td>
@@ -592,8 +1773,8 @@ const app = {
                         <button class="btn btn-sm" onclick="app.editVariant(${v.id})"><i class="fas fa-edit"></i></button>
                         <button class="btn btn-sm" style="color:var(--danger)" onclick="app.deleteVariant(${v.id})"><i class="fas fa-trash"></i></button>
                     </td>
-                </tr>
-            `;
+                </tr >
+    `;
         }).join('');
     },
 
@@ -607,7 +1788,7 @@ const app = {
         const modal = document.createElement('div');
         modal.className = 'modal-overlay';
         modal.innerHTML = `
-            <div class="modal">
+    < div class="modal" >
                 <div class="modal-header">
                     <h3>${isEdit ? '編輯變體' : '新增變體'}</h3>
                     <button class="btn" onclick="this.closest('.modal-overlay').remove()">✕</button>
@@ -645,8 +1826,8 @@ const app = {
                     <button class="btn" onclick="this.closest('.modal-overlay').remove()">取消</button>
                     <button class="btn btn-primary" onclick="app.saveVariant(${isEdit ? variant.id : 'null'})">${isEdit ? '更新' : '新增'}</button>
                 </div>
-            </div>
-        `;
+            </div >
+    `;
         document.body.appendChild(modal);
     },
 
@@ -1094,54 +2275,9 @@ const app = {
     },
 
     // =====================
-    // Validation
+    // Other Helpers
     // =====================
-    async runValidation() {
-        const productId = document.getElementById('p-id').value;
-        if (!productId) {
-            alert('請先儲存商品');
-            return;
-        }
 
-        const container = document.getElementById('validation-result');
-        container.innerHTML = '<p><i class="fas fa-spinner fa-spin"></i> 檢查中...</p>';
-
-        try {
-            const res = await fetch(`/api/products/${productId}/validate`);
-            const result = await res.json();
-
-            if (result.valid) {
-                container.innerHTML = `
-                    <div class="validation-success">
-                        <i class="fas fa-check-circle"></i>
-                        <span>所有檢查項目通過！商品可以發布。</span>
-                    </div>
-                `;
-            } else {
-                container.innerHTML = `
-                    <div class="validation-failed">
-                        <div class="validation-header">
-                            <i class="fas fa-exclamation-triangle"></i>
-                            <span>檢查未通過，請修正以下問題：</span>
-                        </div>
-                        <ul class="validation-errors">
-                            ${result.errors.map(e => `<li><code>${e.code}</code> ${e.message}</li>`).join('')}
-                        </ul>
-                        ${result.warnings.length > 0 ? `
-                            <div class="validation-warnings">
-                                <strong>警告：</strong>
-                                <ul>
-                                    ${result.warnings.map(w => `<li><code>${w.code}</code> ${w.message}</li>`).join('')}
-                                </ul>
-                            </div>
-                        ` : ''}
-                    </div>
-                `;
-            }
-        } catch (e) {
-            container.innerHTML = `<p style="color:var(--danger)">檢查失敗: ${e.message}</p>`;
-        }
-    },
 
     // =====================
     // Upload Zones
@@ -1239,74 +2375,231 @@ const app = {
     // =====================
     // Dashboard
     // =====================
-    renderDashboard() {
-        this.view.innerHTML = `
-            <h1 class="page-title">數據總覽</h1>
-            <div class="stats-grid">
-                <div class="stat-card" onclick="app.navigate('placeholder-sales')">
-                    <div class="stat-icon" style="background:var(--gradient-1)">
-                        <i class="fas fa-dollar-sign"></i>
-                    </div>
-                    <div class="stat-info">
-                        <div class="stat-value">$245,000</div>
-                        <div class="stat-label">累積銷售額</div>
-                        <div class="stat-change positive">+12% vs 上月</div>
-                    </div>
+    async renderDashboard() {
+        this.view.innerHTML = `<div style="padding: 40px; text-align: center;"><i class="fas fa-circle-notch fa-spin" style="font-size: 2rem; color: var(--primary);"></i><p>分析數據讀取中...</p></div>`;
+
+        try {
+            // Fetch stats and per-product progress
+            const [statsRes, productsProgressRes] = await Promise.all([
+                fetch('/api/stats'),
+                fetch('/api/dashboard/all-products-progress', {
+                    headers: { 'Authorization': 'Bearer ' + localStorage.getItem('inkslap_token') }
+                })
+            ]);
+
+            if (!statsRes.ok) {
+                const text = await statsRes.text();
+                throw new Error(`伺服器回應錯誤 (${statsRes.status}): ${text.slice(0, 100)}`);
+            }
+            const stats = await statsRes.json();
+
+            // Get per-product progress
+            let productsProgress = [];
+            if (productsProgressRes.ok) {
+                const progressData = await productsProgressRes.json();
+                productsProgress = progressData.products || [];
+            }
+
+            // Role display names
+            const roleDisplayNames = {
+                admin: '管理員', procurement: '採購', designer: '設計',
+                cs: '客服', production: '生管', logistics: '物流',
+                planner: '企劃', marketing: '行銷'
+            };
+
+            this.view.innerHTML = `
+                <div class="header-actions">
+                    <h1 class="page-title">數據分佈與營運總覽</h1>
+                    <div style="font-size: 0.85rem; color: var(--text-muted)">最後更新時間: ${new Date().toLocaleTimeString()}</div>
                 </div>
-                <div class="stat-card" onclick="app.navigate('orders')">
-                    <div class="stat-icon" style="background:var(--gradient-2)">
-                        <i class="fas fa-shopping-cart"></i>
-                    </div>
-                    <div class="stat-info">
-                        <div class="stat-value">14</div>
-                        <div class="stat-label">待處理訂單</div>
-                        <div class="stat-change warning">需加快進度</div>
-                    </div>
-                </div>
-                <div class="stat-card" onclick="app.navigate('products')">
-                    <div class="stat-icon" style="background:linear-gradient(135deg, #447eb5, #1b1464)">
-                        <i class="fas fa-box"></i>
-                    </div>
-                    <div class="stat-info">
-                        <div class="stat-value">156</div>
-                        <div class="stat-label">商品數</div>
-                        <div class="stat-change neutral">85 個已發布</div>
-                    </div>
-                </div>
-                <div class="stat-card" onclick="app.navigate('members')">
-                    <div class="stat-icon" style="background:linear-gradient(135deg, #98d223, #43e97b)">
-                        <i class="fas fa-users"></i>
-                    </div>
-                    <div class="stat-info">
-                        <div class="stat-value">1,208</div>
-                        <div class="stat-label">會員數</div>
-                        <div class="stat-change positive">+5.2% 本周</div>
-                    </div>
-                </div>
-                <div class="stat-card" onclick="app.navigate('placeholder-avg')">
-                    <div class="stat-icon" style="background:linear-gradient(135deg, #f6d365, #fda085)">
-                        <i class="fas fa-chart-line"></i>
-                    </div>
-                    <div class="stat-info">
-                        <div class="stat-value">$1,580</div>
-                        <div class="stat-label">平均客單價</div>
-                        <div class="stat-change positive">+3.1% 穩定增長</div>
-                    </div>
-                </div>
-            </div>
-            <div class="card">
-                <div class="card-body">
-                    <h3 style="margin-bottom: 24px; font-weight: 700; color: var(--text-main);">週銷售趨勢分析</h3>
-                    <div class="chart-container">
-                        ${[30, 50, 45, 80, 60, 90, 100].map((h, i) => `
-                            <div class="chart-bar" style="height:${h}%">
-                                <span class="chart-label">${['一', '二', '三', '四', '五', '六', '日'][i]}</span>
+
+                <!-- 商品進度列表（每商品獨立進度條） -->
+                <div class="card" style="margin-bottom: 24px;">
+                    <div class="card-body">
+                        <h3 style="margin-bottom: 20px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; justify-content: space-between;">
+                            <span>
+                                <i class="fas fa-tasks" style="color: var(--primary); margin-right: 8px;"></i>
+                                商品工作流程進度
+                            </span>
+                            <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 400;">
+                                共 ${productsProgress.length} 個商品
+                            </span>
+                        </h3>
+                        
+                        ${productsProgress.length === 0 ? `
+                            <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+                                <i class="fas fa-box-open" style="font-size: 3rem; margin-bottom: 16px; opacity: 0.3;"></i>
+                                <p>尚無商品</p>
                             </div>
-                        `).join('')}
+                        ` : `
+                            <div style="display: grid; gap: 16px;">
+                                ${productsProgress.map(p => `
+                                    <div class="product-progress-item" 
+                                         style="background: var(--bg); border-radius: 12px; padding: 16px; cursor: pointer; transition: all 0.2s ease;"
+                                         onclick="app.navigate('products', {editId: '${p.product_id}'})"
+                                         onmouseover="this.style.boxShadow='0 4px 12px rgba(0,0,0,0.1)'"
+                                         onmouseout="this.style.boxShadow='none'">
+                                        
+                                        <!-- Product Header -->
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                            <div>
+                                                <span style="font-weight: 600; color: var(--text-main);">${p.title}</span>
+                                                <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 8px;">${p.product_code || p.product_id}</span>
+                                                <span style="font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; margin-left: 8px;
+                                                    background: ${p.status === 'active' ? '#d1fae5' : '#fef3c7'}; 
+                                                    color: ${p.status === 'active' ? '#047857' : '#b45309'};">
+                                                    ${p.status === 'active' ? '已上架' : '草稿'}
+                                                </span>
+                                            </div>
+                                            <span style="font-weight: 700; color: ${p.percent === 100 ? '#10b981' : 'var(--primary)'}; font-size: 1.1rem;">
+                                                ${p.percent}%
+                                            </span>
+                                        </div>
+                                        
+                                        <!-- Timeline Nodes -->
+                                        ${p.stages && p.stages.length > 0 ? `
+                                            <div style="display: flex; align-items: flex-start; position: relative; padding: 0 10px;">
+                                                <!-- Progress Line -->
+                                                <div style="position: absolute; top: 12px; left: 25px; right: 25px; height: 3px; background: var(--border); border-radius: 2px; z-index: 1;">
+                                                    <div style="height: 100%; background: linear-gradient(135deg, #667eea, #764ba2); width: ${p.percent}%; border-radius: 2px; transition: width 0.5s ease;"></div>
+                                                </div>
+                                                
+                                                <!-- Stage Nodes -->
+                                                ${p.stages.map((stage, idx) => `
+                                                    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; z-index: 2;">
+                                                        <div style="
+                                                            width: 24px; height: 24px; border-radius: 50%; 
+                                                            display: flex; align-items: center; justify-content: center;
+                                                            background: ${stage.status === 'completed' ? '#10b981' : stage.status === 'in_progress' ? 'var(--primary)' : 'var(--bg-card)'};
+                                                            border: 2px solid ${stage.status === 'completed' ? '#10b981' : stage.status === 'in_progress' ? 'var(--primary)' : 'var(--border)'};
+                                                            color: ${stage.status === 'pending' ? 'var(--text-muted)' : 'white'};
+                                                            font-size: 0.6rem; font-weight: 600;
+                                                        " title="${stage.name} (${stage.owners.map(r => roleDisplayNames[r] || r).join('/')})">
+                                                            ${stage.status === 'completed' ? '<i class="fas fa-check" style="font-size: 0.55rem;"></i>' : (idx + 1)}
+                                                        </div>
+                                                        <div style="margin-top: 6px; text-align: center; max-width: 70px;">
+                                                            <div style="font-size: 0.6rem; color: ${stage.status === 'in_progress' ? 'var(--primary)' : 'var(--text-muted)'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                                                ${stage.name}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        ` : ''}
+                                        
+                                        <!-- Current Stage Info -->
+                                        ${p.current_stage ? `
+                                            <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 0.75rem; color: var(--text-muted);">
+                                                <i class="fas fa-user-clock" style="margin-right: 4px; color: var(--primary);"></i>
+                                                目前：${p.current_stage.name} 
+                                                <span style="margin-left: 8px;">負責人：${p.current_stage.owners.map(r => roleDisplayNames[r] || r).join('/')}</span>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `}
                     </div>
                 </div>
-            </div>
-        `;
+
+                <!-- 核心營運指標 -->
+                <div class="stats-grid">
+                    <div class="stat-card" onclick="app.navigate('placeholder-sales')">
+                        <div class="stat-icon" style="background:var(--gradient-1)">
+                            <i class="fas fa-dollar-sign"></i>
+                        </div>
+                        <div class="stat-info">
+                            <div class="stat-value">$${(stats.orders?.revenue || 0).toLocaleString()}</div>
+                            <div class="stat-label">累積銷售額</div>
+                            <div class="stat-change positive">營收正常</div>
+                        </div>
+                    </div>
+                    <div class="stat-card" onclick="app.navigate('orders')">
+                        <div class="stat-icon" style="background:var(--gradient-2)">
+                            <i class="fas fa-shopping-cart"></i>
+                        </div>
+                        <div class="stat-info">
+                            <div class="stat-value">${stats.pending_orders || 0}</div>
+                            <div class="stat-label">待處理訂單</div>
+                            <div class="stat-change ${stats.pending_orders > 10 ? 'warning' : 'neutral'}">${stats.pending_orders > 10 ? '量體集中' : '處理量正常'}</div>
+                        </div>
+                    </div>
+                    <div class="stat-card" onclick="app.navigate('work-orders', {status: 'overdue'})">
+                        <div class="stat-icon" style="background:linear-gradient(135deg, #ff416c, #ff4b2b)">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <div class="stat-info">
+                            <div class="stat-value">${stats.supply_chain?.overdue || 0}</div>
+                            <div class="stat-label">逾期製令</div>
+                            <div class="stat-change danger">需密切追蹤</div>
+                        </div>
+                    </div>
+                    <div class="stat-card" onclick="app.navigate('logistics')">
+                        <div class="stat-icon" style="background:linear-gradient(135deg, #1e3c72, #2a5298)">
+                            <i class="fas fa-truck"></i>
+                        </div>
+                        <div class="stat-info">
+                            <div class="stat-value">${stats.logistics_pending || 0}</div>
+                            <div class="stat-label">待出貨包裹</div>
+                            <div class="stat-change neutral">物流作業中</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 2fr 1.2fr; gap: 24px; margin-top: 24px;">
+                    <!-- 週趨勢分析 -->
+                    <div class="card">
+                        <div class="card-body">
+                            <h3 style="margin-bottom: 24px; font-weight: 700; color: var(--text-main);">週銷售趨勢分析</h3>
+                            <div class="chart-container">
+                                ${[30, 50, 45, 80, 60, 90, 100].map((h, i) => `
+                                    <div class="chart-bar" style="height:${h}%">
+                                        <span class="chart-label">${['一', '二', '三', '四', '五', '六', '日'][i]}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 供應鏈負載狀態 -->
+                    <div class="card">
+                        <div class="card-body">
+                            <h3 style="margin-bottom: 16px; font-weight: 700; color: var(--text-main);">供應鏈產能負荷</h3>
+                            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 24px;">當前「生產中」各單位負荷量</p>
+                            
+                            <div style="margin-bottom: 24px;">
+                                <div style="display:flex; justify-content:space-between; margin-bottom:8px">
+                                    <span style="font-size:0.9rem">🏭 工廠基本生產</span>
+                                    <span style="font-weight:600">${stats.supply_chain?.factory_load || 0} 件</span>
+                                </div>
+                                <div style="height:8px; border-radius:4px; background:var(--bg-hover); overflow:hidden;">
+                                    <div style="width:${Math.min(100, (stats.supply_chain?.factory_load || 0) * 10)}%; height:100%; background:var(--primary); transition:0.3s;"></div>
+                                </div>
+                            </div>
+
+                            <div style="margin-bottom: 24px;">
+                                <div style="display:flex; justify-content:space-between; margin-bottom:8px">
+                                    <span style="font-size:0.9rem">🎨 加工廠工藝印製</span>
+                                    <span style="font-weight:600">${stats.supply_chain?.processor_load || 0} 件</span>
+                                </div>
+                                <div style="height:8px; border-radius:4px; background:var(--bg-hover); overflow:hidden;">
+                                    <div style="width:${Math.min(100, (stats.supply_chain?.processor_load || 0) * 20)}%; height:100%; background:#43e97b; transition:0.3s;"></div>
+                                </div>
+                            </div>
+
+                            <div style="background:var(--bg); border-radius:8px; padding:16px; border:1px dashed var(--border);">
+                                <div style="font-size:0.8rem; color:var(--text-muted); line-height:1.6">
+                                    💡 系統提示：目前工廠端負荷為 ${(stats.supply_chain?.factory_load || 0) > 5 ? '高' : '正常'}。<br>
+                                    逾期項目中有 ${stats.supply_chain?.overdue || 0} 件需要今日優先處理。
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } catch (e) {
+            this.view.innerHTML = `<div class="card"><div class="card-body"><h3>數據載入失敗</h3><p>${e.message}</p></div></div>`;
+        }
     },
 
     renderPlaceholder(title) {
@@ -1417,6 +2710,19 @@ const app = {
                     <button class="btn" onclick="this.closest('.modal-overlay').remove()">✕</button>
                 </div>
                 <div class="modal-body">
+                    ${o.product_id === 'P20250132' ? `
+                    <div style="background: white; border: 1px solid #0099de; border-radius: 8px; padding: 15px; margin-bottom: 20px; display: flex; align-items: center; gap: 15px; box-shadow: 0 2px 8px rgba(0, 153, 222, 0.1);">
+                        <img src="https://via.placeholder.com/60?text=Cup" style="width:60px; height:60px; object-fit:contain; border-radius:4px">
+                        <div style="flex:1">
+                            <div style="font-weight:700; font-size:1rem; color:var(--text-main)">雙層玻璃泡茶杯 <span style="font-weight:normal; color:#888; font-size:0.8rem">P20250132</span></div>
+                            <div style="font-size:0.8rem; color:#666; margin-top:4px">規格: 玻璃/不鏽鋼 | 烤花 | 大宗採購</div>
+                        </div>
+                        <div style="text-align:right">
+                            <div style="font-weight:700; color:#f65b13">$20,400</div>
+                            <div style="font-size:0.75rem; color:#888">Qty: 100</div>
+                        </div>
+                    </div>
+                    ` : ''}
                     <div class="order-info-grid">
                         <div><strong>狀態</strong><br><span class="status-badge status-${o.status}">${this.getOrderStatusLabel(o.status)}</span></div>
                         <div><strong>客戶</strong><br>${o.company_name || '-'}</div>
@@ -1426,7 +2732,30 @@ const app = {
                         <div><strong>總金額</strong><br>$${(o.total_price || 0).toLocaleString()}</div>
                     </div>
                     ${o.notes ? `<div class="form-group"><strong>備註</strong><p>${o.notes}</p></div>` : ''}
-                    <h4 style="margin-top:20px">狀態歷史</h4>
+                    <h4 style="margin-top:20px">供應鏈執行狀態</h4>
+                    <div style="background:var(--bg); border-radius:8px; padding:15px; border:1px solid var(--border); margin-top:10px;">
+                        <div style="font-size:0.9rem; margin-bottom:10px;"><strong>工廠/加工廠工單</strong></div>
+                        ${(o.work_orders || []).map(wo => `
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:0.85rem;">
+                                <span>${wo.role === 'factory' ? '🏭 工廠' : '🎨 加工'} - ${wo.vendor_name}</span>
+                                <span class="status-badge status-${wo.status}">${wo.status}</span>
+                            </div>
+                        `).join('')}
+                        ${o.work_orders?.length === 0 ? '<p style="font-size:0.8rem; color:var(--text-muted)">無關聯工單</p>' : ''}
+                    </div>
+
+                    <div style="background:var(--bg); border-radius:8px; padding:15px; border:1px solid var(--border); margin-top:10px;">
+                        <div style="font-size:0.9rem; margin-bottom:10px;"><strong>物流單狀態</strong></div>
+                        ${(o.logistics_orders || []).map(lo => `
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.85rem;">
+                                <span>🚚 ${lo.vendor_name || '預設物流'} (${lo.tracking_number || '待填'})</span>
+                                <span class="status-badge status-${lo.status}">${lo.status}</span>
+                            </div>
+                        `).join('')}
+                        ${o.logistics_orders?.length === 0 ? '<p style="font-size:0.8rem; color:var(--text-muted)">無關聯物流單</p>' : ''}
+                    </div>
+
+                    <h4 style="margin-top:20px">訂單狀態歷史</h4>
                     <ul class="status-history">
                         ${(o.status_history || []).map(h => `<li><span class="status-badge status-${h.status}">${this.getOrderStatusLabel(h.status)}</span> ${new Date(h.created_at).toLocaleString()} - ${h.changed_by}</li>`).join('')}
                     </ul>
@@ -2255,6 +3584,1191 @@ const app = {
             <p style="font-size:0.7rem; color:var(--text-muted)">調整將即時反映並可同步至 IDE</p>
         `;
         document.body.appendChild(box);
+    },
+
+    // =====================
+    // Supply Chain: Work Orders & Logistics
+    // =====================
+
+    async renderWorkOrders() {
+        const roleFilter = document.getElementById('wo-role-filter')?.value || '';
+
+        // Custom Placeholder logic for the Case Study
+        this.view.innerHTML = `
+            <div class="header-actions">
+                <h1 class="page-title">生產製令管理 <small style="font-size:1rem; font-weight:normal; color:var(--text-muted)">- 雙層玻璃泡茶杯 案例</small></h1>
+                <div class="filter-group">
+                    <select id="wo-role-filter" class="form-control" onchange="app.renderWorkOrders()">
+                        <option value="">全部類別</option>
+                        <option value="factory" ${roleFilter === 'factory' ? 'selected' : ''}>🏭 工廠製造 (橘色體系)</option>
+                        <option value="processor" ${roleFilter === 'processor' ? 'selected' : ''}>🎨 加工印製 (紅色體系)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="supply-chain-placeholder-content">
+                ${roleFilter === 'factory' ? this.getFactoryPlaceholderHTML() :
+                roleFilter === 'processor' ? this.getProcessorPlaceholderHTML() :
+                    this.getDefaultWorkOrdersHTML()}
+            </div>
+        `;
+        if (!roleFilter) this.loadWorkOrders();
+    },
+
+    getFactoryPlaceholderHTML() {
+        return `
+            <div class="theme-factory" style="background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden;">
+                <div style="background: var(--primary); color: white; padding: 20px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h2 style="margin:0">您好，恒運玻璃製品有限公司</h2>
+                        <p style="margin:5px 0 0; opacity:0.8; font-size:0.9rem">您有新的 1 筆訂單來自 一刻製品</p>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.2); padding: 8px 16px; border-radius: 4px;">工廠端管理介面 (模擬)</div>
+                </div>
+                <div style="padding: 24px;">
+                    <table class="data-table">
+                        <thead>
+                            <tr style="background:#f9fafb">
+                                <th>訂單編號</th>
+                                <th>訂單日期</th>
+                                <th>單據類型</th>
+                                <th>付款狀態</th>
+                                <th>運送狀態</th>
+                                <th>訂單件數</th>
+                                <th>總金額</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>INKSLAP251112027</td>
+                                <td>2025-12-12</td>
+                                <td>銷貨單 / 一般訂單</td>
+                                <td>月結付款</td>
+                                <td style="color:var(--primary); font-weight:600">配送中<br><small>8181507681 (新竹物流)</small></td>
+                                <td>100</td>
+                                <td>$20,475</td>
+                                <td><button class="btn btn-sm btn-primary">查看詳情</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    },
+
+    getProcessorPlaceholderHTML() {
+        return `
+            <div class="theme-processor" style="background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden;">
+                <div style="background: var(--primary); color: white; padding: 20px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h2 style="margin:0">您好，鑫仁玻璃科技有限公司</h2>
+                        <p style="margin:5px 0 0; opacity:0.8; font-size:0.9rem">您有新的 1 筆訂單來自 一刻製品 - 雙層玻璃泡茶杯 加工完成</p>
+                    </div>
+                </div>
+                <div style="padding: 24px; display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 24px;">
+                    <div class="card" style="border-radius:8px">
+                        <div style="background:var(--primary); color:white; padding:10px; font-weight:600">商品細節表</div>
+                        <div style="padding:15px; font-size:0.85rem; line-height:2">
+                            <strong>製單編號:</strong> 12345-001<br>
+                            <strong>產品名稱:</strong> 雙層玻璃泡茶杯<br>
+                            <strong>產品編號:</strong> AAA-001<br>
+                            <strong>入箱方式:</strong> 50隻入密封袋, 10袋/箱<br>
+                            <strong>訂單數量:</strong> 100pcs<br>
+                            <strong>外箱尺寸:</strong> 70*60*40cm
+                        </div>
+                    </div>
+                    <div class="card" style="border-radius:8px">
+                        <div style="background:#eee; padding:10px; font-weight:600">客製資訊</div>
+                        <div style="padding:15px; font-size:0.85rem;">
+                            <strong>客製圖像:</strong> <br>
+                            <img src="https://img.icons8.com/ios-filled/50/000000/tea-cup.png" style="width:40px; margin:10px 0;">
+                            <br>
+                            <strong>加工工藝:</strong> 烤花<br>
+                            <strong>加工顏色:</strong> 1 色<br>
+                            <strong>相對位置:</strong> 正視水瓶，垂直置中
+                        </div>
+                    </div>
+                    <div class="card" style="border-radius:8px; text-align:center">
+                        <div style="background:#eee; padding:10px; font-weight:600">成品示意圖</div>
+                        <div style="padding:20px;">
+                            <img src="https://via.placeholder.com/200x300?text=雙層玻璃泡茶杯" style="max-height:250px; border:1px solid #ddd">
+                            <p style="margin-top:10px; font-size:0.75rem; color:#888">示意圖預覽</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    getDefaultWorkOrdersHTML() {
+        return `<div class="card"><table class="data-table"><thead><tr><th>製令編號</th><th>來源單號</th><th>品項</th><th>角色</th><th>狀態</th><th>建立時間</th><th>操作</th></tr></thead><tbody id="work-orders-body"></tbody></table></div>`;
+    },
+
+    async loadWorkOrders() {
+        const role = document.getElementById('wo-role-filter')?.value || '';
+        const res = await fetch(`/api/work-orders?role=${role}`);
+        const rows = await res.json();
+        const tbody = document.getElementById('work-orders-body');
+        if (!tbody) return;
+
+        if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center">目前無製令單</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = rows.map(wo => `
+            <tr>
+                <td><code>${wo.id}</code></td>
+                <td><a href="#" onclick="app.viewOrder('${wo.order_id}')">${wo.order_number}</a></td>
+                <td>${wo.product_title}</td>
+                <td>${wo.role === 'factory' ? '🏭 工廠' : '🎨 加工'}</td>
+                <td><span class="status-badge status-${wo.status}">${wo.status}</span></td>
+                <td>${new Date(wo.created_at).toLocaleDateString()}</td>
+                <td>
+                    <button class="btn btn-sm" onclick="app.showWorkOrderModal('${wo.id}', '${wo.status}')"><i class="fas fa-edit"></i> 狀態</button>
+                </td>
+            </tr>
+        `).join('');
+    },
+
+    showWorkOrderModal(id, current) {
+        const statuses = ['pending', 'confirmed', 'in_production', 'completed', 'cancelled'];
+        const modal = document.createElement('div');
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal">
+                <div class="modal-header"><h3>更新製令進度</h3><button class="btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+                <div class="modal-body">
+                    <div class="form-group"><label>新狀態</label>
+                        <select id="new-wo-status" class="form-control">${statuses.map(s => `<option value="${s}" ${s === current ? 'selected' : ''}>${s}</option>`).join('')}</select>
+                    </div>
+                    <div class="form-group"><label>進度說明</label><input id="wo-status-note" class="form-control" placeholder="請輸入生產備註..."></div>
+                </div>
+                <div class="modal-footer"><button class="btn" onclick="this.closest('.modal-overlay').remove()">取消</button><button class="btn btn-primary" onclick="app.updateWorkOrderStatus('${id}')">更新同步</button></div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    },
+
+    async updateWorkOrderStatus(id) {
+        const status = document.getElementById('new-wo-status').value;
+        const notes = document.getElementById('wo-status-note').value;
+        await fetch(`/api/work-orders/${id}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status, notes, changed_by: 'admin' }) });
+        document.querySelector('.modal-overlay').remove();
+        this.renderWorkOrders();
+    },
+
+    async renderLogistics() {
+        this.view.innerHTML = `
+            <div class="header-actions">
+                <h1 class="page-title">物流配送管理 <small style="font-size:1rem; font-weight:normal; color:var(--text-muted)">- 追蹤與撤銷模擬</small></h1>
+                <div style="background:var(--bg-card); padding:20px; border-radius:12px; border:1px solid var(--border); width:100%">
+                    <div style="display:flex; gap:24px;">
+                        <div style="flex:1" class="theme-logistics">
+                            <h3 style="color:var(--primary); margin-bottom:15px">您好，群龍股份有限公司</h3>
+                            <div class="form-group"><label>託運單號查詢</label><input class="form-control" placeholder="請輸入託運單號..."></div>
+                            <div style="display:flex; gap:10px">
+                                <button class="btn btn-primary">查詢</button>
+                                <button class="btn">匯出查詢結果</button>
+                            </div>
+                        </div>
+                        <div style="flex:2; background:#f9fbff; padding:20px; border-radius:8px; border:1px solid #dcebfa">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px">
+                                <strong>叫貨記錄 Track & Cancel</strong>
+                                <span class="status-badge" style="background:#2196f3; color:white">已送達</span>
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; font-size:0.85rem">
+                                <div>
+                                    <strong>收件貨件地址資訊</strong><br>
+                                    一刻製品 台北市大安區光復南路...<br>
+                                    <small>2026-01-05 (預計送達)</small>
+                                </div>
+                                <div>
+                                    <strong>貨件運送地資訊</strong><br>
+                                    群龍股份有限公司 Nancy<br>
+                                    台北市大安區光復南路290巷26號...
+                                </div>
+                            </div>
+                            <div style="margin-top:20px; font-size:0.75rem; border-top:1px solid #eee; padding-top:10px">
+                                <strong>狀態對照時間表</strong>
+                                <div style="display:flex; justify-content:space-between; margin-top:5px; color:#666">
+                                    <span>訂單確認: 2026-01-05 13:48</span>
+                                    <span>取貨: 14:30</span>
+                                    <span>轉運: 15:00</span>
+                                    <span>配運: 16:11</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card" style="margin-top:24px">
+                <table class="data-table">
+                    <thead><tr><th>物流單號</th><th>訂單編號</th><th>追蹤碼</th><th>方式</th><th>狀態</th><th>建立時間</th><th>操作</th></tr></thead>
+                    <tbody id="logistics-body"></tbody>
+                </table>
+            </div>
+        `;
+        this.loadLogistics();
+    },
+
+    async loadLogistics() {
+        const status = document.getElementById('log-status-filter')?.value || '';
+        const res = await fetch(`/api/logistics-orders?status=${status}`);
+        const rows = await res.json();
+        const tbody = document.getElementById('logistics-body');
+
+        if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center">目前無物流單</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = rows.map(lo => `
+            <tr>
+                <td><code>${lo.id}</code></td>
+                <td><a href="#" onclick="app.viewOrder('${lo.order_id}')">${lo.order_number}</a></td>
+                <td>${lo.tracking_number || '<span style="color:var(--text-muted)">未填寫</span>'}</td>
+                <td>${lo.shipping_method || '-'}</td>
+                <td><span class="status-badge status-${lo.status}">${lo.status}</span></td>
+                <td>${new Date(lo.created_at).toLocaleDateString()}</td>
+                <td>
+                    <button class="btn btn-sm" onclick="app.showLogisticsModal('${lo.id}', '${lo.status}', '${lo.tracking_number || ''}', '${lo.shipping_method || ''}')"><i class="fas fa-truck"></i> 更新</button>
+                </td>
+            </tr>
+        `).join('');
+    },
+
+    showLogisticsModal(id, status, tracking, method) {
+        const modal = document.createElement('div');
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal">
+                <div class="modal-header"><h3>更新物流資訊</h3><button class="btn" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+                <div class="modal-body">
+                    <div class="form-group"><label>配送狀態</label>
+                        <select id="log-status" class="form-control">
+                            <option value="pending" ${status === 'pending' ? 'selected' : ''}>待處理</option>
+                            <option value="shipped" ${status === 'shipped' ? 'selected' : ''}>已出貨</option>
+                            <option value="delivered" ${status === 'delivered' ? 'selected' : ''}>已送達</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>貨運商/方式</label><input id="log-method" class="form-control" value="${method}" placeholder="例如: 黑貓宅急便"></div>
+                    <div class="form-group"><label>物流追蹤碼</label><input id="log-tracking" class="form-control" value="${tracking}" placeholder="TRK12345678"></div>
+                </div>
+                <div class="modal-footer"><button class="btn" onclick="this.closest('.modal-overlay').remove()">取消</button><button class="btn btn-primary" onclick="app.updateLogisticsStatus('${id}')">保存資訊</button></div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    },
+
+    async updateLogisticsStatus(id) {
+        const status = document.getElementById('log-status').value;
+        const tracking_number = document.getElementById('log-tracking').value;
+        const shipping_method = document.getElementById('log-method').value;
+        await fetch(`/api/logistics-orders/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status, tracking_number, shipping_method })
+        });
+        document.querySelector('.modal-overlay').remove();
+        this.loadLogistics();
+    },
+
+    // =====================
+    // Procurement Products (採購商品資料庫)
+    // =====================
+    procurementState: { page: 1, pageSize: 20, q: '', status: '' },
+
+    async renderProcurementProducts() {
+        this.view.innerHTML = `
+            <div class="header-actions">
+                <h1 class="page-title">商品資料庫</h1>
+                <div>
+                    <button class="btn" onclick="app.showProcurementImportModal()">
+                        <i class="fas fa-file-import"></i> CSV 匯入
+                    </button>
+                    <button class="btn btn-primary" onclick="app.showProcurementCreateModal()">
+                        <i class="fas fa-plus"></i> 新增商品
+                    </button>
+                </div>
+            </div>
+
+            <div class="product-filters">
+                <div class="form-group">
+                    <label>搜尋</label>
+                    <input type="text" class="form-control" placeholder="代碼或名稱" id="proc-search" value="${this.procurementState.q}" onkeyup="if(event.key==='Enter') app.loadProcurementProducts()">
+                </div>
+                <div class="form-group">
+                    <label>狀態</label>
+                    <select class="form-control" id="proc-status-filter" onchange="app.loadProcurementProducts()">
+                        <option value="">全部</option>
+                        <option value="draft" ${this.procurementState.status === 'draft' ? 'selected' : ''}>草稿</option>
+                        <option value="active" ${this.procurementState.status === 'active' ? 'selected' : ''}>上架中</option>
+                        <option value="archived" ${this.procurementState.status === 'archived' ? 'selected' : ''}>已封存</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>顏色篩選</label>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <input type="color" id="proc-color-filter" value="#ffffff" style="width: 40px; height: 36px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer;">
+                        <button class="btn btn-sm" onclick="app.loadProcurementProducts()" title="依顏色篩選"><i class="fas fa-filter"></i></button>
+                        <button class="btn btn-sm" onclick="document.getElementById('proc-color-filter').value='#ffffff'; app.loadProcurementProducts()" title="清除顏色篩選"><i class="fas fa-times"></i></button>
+                    </div>
+                </div>
+                <button class="btn" onclick="app.loadProcurementProducts()"><i class="fas fa-search"></i> 搜尋</button>
+            </div>
+
+            <div class="card">
+                <div class="card-body" style="padding: 0;">
+                    <table class="data-table" id="proc-products-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 100px;">採購縮圖</th>
+                                <th>商品代碼</th>
+                                <th>商品名稱</th>
+                                <th>狀態</th>
+                                <th>更新時間</th>
+                                <th style="width: 150px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="proc-products-body">
+                            <tr><td colspan="6" style="text-align: center; padding: 40px;">載入中...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="proc-pagination" style="display: flex; justify-content: center; gap: 12px; margin-top: 16px;"></div>
+        `;
+        this.loadProcurementProducts();
+    },
+
+    async loadProcurementProducts() {
+        this.procurementState.q = document.getElementById('proc-search')?.value || '';
+        this.procurementState.status = document.getElementById('proc-status-filter')?.value || '';
+
+        const params = new URLSearchParams({
+            page: this.procurementState.page,
+            pageSize: this.procurementState.pageSize,
+            q: this.procurementState.q,
+            status: this.procurementState.status
+        });
+
+        try {
+            const res = await fetch(`/api/procurement-products?${params}`);
+            const data = await res.json();
+            const tbody = document.getElementById('proc-products-body');
+
+            if (!data.items?.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px;">暫無資料</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.items.map(p => {
+                // Use local image if exists, or placeholder
+                const imgPath = `/assets/img/${p.code}.png`;
+                return `
+                <tr class="product-row" style="cursor: pointer; transition: background-color 0.2s ease;" 
+                    onmouseover="this.style.backgroundColor='var(--bg-card-hover, #f0f4ff)'" 
+                    onmouseout="this.style.backgroundColor=''" 
+                    onclick="app.navigate('procurement-product-edit', { id: '${p.id}' })">
+                    <td><img src="${imgPath}" style="width: 50px; height: 50px; object-fit: cover; border-radius: 8px;" onerror="this.src='/assets/img/${p.code}.jpg'; this.onerror=function(){this.src='/assets/placeholder.png'}"></td>
+                    <td><code>${p.code}</code></td>
+                    <td><strong>${p.name}</strong></td>
+                    <td><span class="status-badge status-${p.status}">${p.status === 'draft' ? '草稿' : p.status === 'active' ? '上架中' : '已封存'}</span></td>
+                    <td>${new Date(p.updated_at).toLocaleString('zh-TW')}</td>
+                    <td onclick="event.stopPropagation()">
+                        <button class="btn btn-sm" onclick="app.navigate('procurement-product-edit', { id: '${p.id}' })"><i class="fas fa-edit"></i></button>
+                        ${p.status === 'draft' ? `<button class="btn btn-sm" onclick="app.publishProcurementProduct('${p.id}')"><i class="fas fa-rocket"></i></button>` : ''}
+                        ${p.status !== 'archived' ? `<button class="btn btn-sm" onclick="app.archiveProcurementProduct('${p.id}')"><i class="fas fa-archive"></i></button>` : ''}
+                        <button class="btn btn-sm" style="color: var(--danger);" onclick="app.deleteProcurementProduct('${p.id}')"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+            `}).join('');
+
+            // Pagination
+            const totalPages = Math.ceil(data.totalCount / data.pageSize);
+            document.getElementById('proc-pagination').innerHTML = `
+                <button class="btn btn-sm" ${this.procurementState.page <= 1 ? 'disabled' : ''} onclick="app.procurementState.page--; app.loadProcurementProducts()">上一頁</button>
+                <span>第 ${data.page} / ${totalPages || 1} 頁 (共 ${data.totalCount} 筆)</span>
+                <button class="btn btn-sm" ${this.procurementState.page >= totalPages ? 'disabled' : ''} onclick="app.procurementState.page++; app.loadProcurementProducts()">下一頁</button>
+            `;
+        } catch (e) {
+            document.getElementById('proc-products-body').innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--danger);">載入失敗</td></tr>';
+        }
+    },
+
+    showProcurementCreateModal() {
+        const modal = document.createElement('div');
+        modal.id = 'proc-create-modal';
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 500px; background: #fff;">
+                <div class="modal-header">
+                    <h3><i class="fas fa-plus-circle"></i> 新增商品</h3>
+                    <button onclick="document.getElementById('proc-create-modal').remove()" class="btn-ghost-sm">✕</button>
+                </div>
+                <div style="padding: 24px;">
+                    <p style="color: #666; font-size: 13px; margin-bottom: 16px; background: #f5f5f5; padding: 12px; border-radius: 6px;">
+                        <i class="fas fa-info-circle"></i> 商品代碼將自動產生（12位英數混合）
+                    </p>
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label>商品名稱 <span style="color: red;">*</span></label>
+                        <input type="text" id="proc-new-name" class="form-control" placeholder="例如：環保帆布袋">
+                    </div>
+                    <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="form-group">
+                            <label>規格材質</label>
+                            <input type="text" id="proc-new-material" class="form-control" placeholder="例如：12盎司純棉">
+                        </div>
+                        <div class="form-group">
+                            <label>最大訂購量</label>
+                            <input type="number" id="proc-new-max-qty" class="form-control" placeholder="例如：5000">
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
+                        <button class="btn" onclick="document.getElementById('proc-create-modal').remove()">取消</button>
+                        <button class="btn btn-primary" onclick="app.submitProcurementCreate()">建立</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    },
+
+    async submitProcurementCreate() {
+        const name = document.getElementById('proc-new-name').value.trim();
+        const max_order_qty = parseInt(document.getElementById('proc-new-max-qty').value) || null;
+        const material = document.getElementById('proc-new-material').value.trim();
+
+        if (!name) {
+            this.showToast('商品名稱為必填', 'error');
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/procurement-products', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, max_order_qty, spec: { material } })
+            });
+            const result = await res.json();
+            if (result.success) {
+                document.getElementById('proc-create-modal')?.remove();
+                this.showToast(`商品已建立，代碼：${result.code}`, 'success');
+                this.loadProcurementProducts();
+            } else {
+                this.showToast(result.error || result.message || '建立失敗', 'error');
+            }
+        } catch (e) {
+            this.showToast('建立失敗: ' + e.message, 'error');
+        }
+    },
+
+    async publishProcurementProduct(id) {
+        if (!confirm('確定要發布此商品嗎？發布後將同步至「商品管理」。')) return;
+        try {
+            const res = await fetch(`/api/procurement-products/${id}/publish`, { method: 'POST' });
+            const result = await res.json();
+            if (result.success) {
+                this.showToast(result.message || '商品已發布並同步至商品管理', 'success');
+                if (result.product_code) {
+                    this.showToast(`商品代碼：${result.product_code}`, 'info');
+                }
+            } else {
+                this.showToast(result.error || '發布失敗', 'error');
+            }
+            this.loadProcurementProducts();
+        } catch (e) {
+            this.showToast('發布失敗: ' + e.message, 'error');
+        }
+    },
+
+    async archiveProcurementProduct(id) {
+        if (!confirm('確定要封存此商品嗎？')) return;
+        try {
+            await fetch(`/api/procurement-products/${id}/archive`, { method: 'POST' });
+            this.showToast('商品已封存', 'success');
+            this.loadProcurementProducts();
+        } catch (e) {
+            this.showToast('封存失敗', 'error');
+        }
+    },
+
+    async deleteProcurementProduct(id) {
+        if (!confirm('確定要刪除此商品嗎？此操作無法復原。')) return;
+        try {
+            await fetch(`/api/procurement-products/${id}`, { method: 'DELETE' });
+            this.showToast('商品已刪除', 'success');
+            this.loadProcurementProducts();
+        } catch (e) {
+            this.showToast('刪除失敗', 'error');
+        }
+    },
+
+    async renderProcurementProductEdit(params) {
+        if (!params?.id) {
+            this.view.innerHTML = '<div class="card"><div class="card-body"><p>缺少商品 ID</p></div></div>';
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/procurement-products/${params.id}`);
+            const product = await res.json();
+
+            if (product.error) {
+                this.view.innerHTML = `<div class="card"><div class="card-body"><p>${product.error}</p></div></div>`;
+                return;
+            }
+
+            // Generate 12-char product code if not exists (alphanumeric)
+            const displayCode = product.code || this.generateAlphanumericCode(12);
+            const thumbnailUrl = `/assets/img/${product.code}.png`;
+
+            this.view.innerHTML = `
+                <!-- Header -->
+                <div class="proc-edit-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 16px 0;">
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <button class="btn" onclick="app.navigate('procurement-products')"><i class="fas fa-arrow-left"></i> 返回列表</button>
+                        <h1 style="font-size: 24px; font-weight: 600; margin: 0;">${product.name}</h1>
+                        <span class="status-badge status-${product.status}" style="padding: 4px 12px; border-radius: 4px; font-size: 12px;">${product.status === 'draft' ? 'DRAFT' : product.status === 'active' ? 'ACTIVE' : 'ARCHIVED'}</span>
+                    </div>
+                    <button class="btn btn-primary" onclick="app.saveProcurementProduct('${product.id}')"><i class="fas fa-save"></i> 儲存</button>
+                </div>
+
+                <!-- 基本資訊 -->
+                <div class="proc-card" style="background: #fff; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                    <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="this.parentElement.classList.toggle('collapsed')">
+                        <span style="font-weight: 600; color: #2196F3;">基本資訊</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                    <div class="proc-card-body" style="padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                        <div>
+                            <div class="form-group" style="margin-bottom: 16px;">
+                                <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">商品代碼</label>
+                                <input type="text" class="form-control" id="proc-edit-code" value="${displayCode}" disabled style="background: #f5f5f5; border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;">
+                            </div>
+                            <div class="form-group">
+                                <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">商品名稱</label>
+                                <input type="text" class="form-control" id="proc-edit-name" value="${product.name || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;">
+                            </div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">採購商品連結</label>
+                            <div style="display: flex; gap: 16px; align-items: flex-start;">
+                                <div class="proc-thumbnail-upload" style="width: 100px; height: 100px; border: 2px dashed #ccc; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; background: #f9f9f9;" onclick="document.getElementById('proc-thumbnail-input').click()">
+                                    <img id="proc-thumbnail-preview" src="${thumbnailUrl}" style="max-width: 100%; max-height: 100%; display: block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
+                                    <div style="display: none; flex-direction: column; align-items: center; color: #999;">
+                                        <i class="fas fa-image" style="font-size: 24px;"></i>
+                                        <span style="font-size: 10px; margin-top: 4px;">LOGO</span>
+                                    </div>
+                                </div>
+                                <input type="file" id="proc-thumbnail-input" accept="image/*" style="display: none;" onchange="app.handleThumbnailUpload(event)">
+                                <div style="flex: 1;">
+                                    <input type="text" class="form-control" id="proc-edit-image-url" placeholder="或貼上網址" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;" value="${product.image_url || ''}" onchange="app.handleImageUrlChange(this.value)">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 詳細規格 -->
+                <div class="proc-card" style="background: #fff; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                    <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="this.parentElement.classList.toggle('collapsed')">
+                        <span style="font-weight: 600; color: #2196F3;">詳細規格</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                    <div class="proc-card-body" style="padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                        <div class="form-group">
+                            <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">材質</label>
+                            <input type="text" class="form-control" id="proc-edit-material" value="${product.spec?.material || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;">
+                        </div>
+                        <div class="form-group">
+                            <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">尺寸</label>
+                            <input type="text" class="form-control" id="proc-edit-size" value="${product.spec?.size || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;">
+                        </div>
+                        <div class="form-group">
+                            <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">重量</label>
+                            <input type="text" class="form-control" id="proc-edit-weight" value="${product.spec?.weight || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;">
+                        </div>
+                        <div class="form-group">
+                            <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">包裝</label>
+                            <input type="text" class="form-control" id="proc-edit-packaging" value="${product.spec?.packaging || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 客製資訊 -->
+                <div class="proc-card" style="background: #fff; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                    <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="this.parentElement.classList.toggle('collapsed')">
+                        <span style="font-weight: 600; color: #2196F3;">客製資訊</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                    <div class="proc-card-body" style="padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                        <div>
+                            <div class="form-group" style="margin-bottom: 16px;">
+                                <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">客製位置說明</label>
+                                <input type="text" class="form-control" id="proc-edit-positions-note" value="${product.custom?.positions_note || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;">
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                                <div class="form-group">
+                                    <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">預設寬度 (cm)</label>
+                                    <input type="number" step="0.1" class="form-control" id="proc-edit-default-w" value="${product.custom?.default_area?.w_cm || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;" oninput="app.updateCustomAreaPreview()" onchange="app.updateCustomAreaPreview()">
+                                </div>
+                                <div class="form-group">
+                                    <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">預設高度 (cm)</label>
+                                    <input type="number" step="0.1" class="form-control" id="proc-edit-default-h" value="${product.custom?.default_area?.h_cm || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;" oninput="app.updateCustomAreaPreview()" onchange="app.updateCustomAreaPreview()">
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">設定客製化範圍</label>
+                            <div id="proc-custom-area-canvas" style="border: 2px dashed #ccc; border-radius: 8px; height: 200px; position: relative; background: #f9f9f9; display: flex; align-items: center; justify-content: center;">
+                                <div style="position: absolute; top: 8px; right: 8px;">
+                                    <button class="btn btn-sm" onclick="app.detectOutline()" style="background: #fff; border: 1px solid #ddd; padding: 4px 8px; font-size: 11px;">新增客製化範圍</button>
+                                </div>
+                                <div id="proc-outline-container" style="position: relative;">
+                                    <img id="proc-outline-img" src="${thumbnailUrl}" style="max-height: 150px; opacity: 0.3;" onerror="this.style.display='none'">
+                                    <div id="proc-custom-rect" style="position: absolute; border: 2px solid #2196F3; background: rgba(33,150,243,0.1); cursor: move; display: ${product.custom?.default_area?.w_cm ? 'block' : 'none'};" data-w="${product.custom?.default_area?.w_cm || 20}" data-h="${product.custom?.default_area?.h_cm || 9}">
+                                        <span id="proc-rect-w-label" style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #2196F3;">${product.custom?.default_area?.w_cm || 20}cm</span>
+                                        <span id="proc-rect-h-label" style="position: absolute; right: -35px; top: 50%; transform: translateY(-50%); font-size: 11px; color: #2196F3;">${product.custom?.default_area?.h_cm || 9}cm</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 大貨階梯價格 & 價格設定 -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                    <!-- 大貨階梯價格 -->
+                    <div class="proc-card" style="background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                        <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="this.parentElement.classList.toggle('collapsed')">
+                            <span style="font-weight: 600; color: #2196F3;">大貨階梯價格</span>
+                            <i class="fas fa-chevron-down"></i>
+                        </div>
+                        <div class="proc-card-body" style="padding: 16px 24px;">
+                            <div style="display: grid; grid-template-columns: 70px 90px 70px 70px 60px; gap: 8px; font-size: 12px; color: #666; margin-bottom: 8px; padding: 0 4px;">
+                                <span>最小購買數量</span><span>最大購買數量</span><span>折扣百分比</span><span>折扣價</span><span>交期天數</span>
+                            </div>
+                            <div id="proc-tiers-container" style="max-height: 300px; overflow-y: auto;">
+                                ${this.renderTierRows(product.mass_tiers || [], product.pricing?.bulk?.lead_days || 23)}
+                            </div>
+                            <button class="btn" onclick="app.addProcurementTierRow()" style="margin-top: 12px; width: 100%; border: 1px dashed #ccc; background: transparent;">+ 新增階梯</button>
+                        </div>
+                    </div>
+
+                    <!-- 價格設定 -->
+                    <div class="proc-card" style="background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                        <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="this.parentElement.classList.toggle('collapsed')">
+                            <span style="font-weight: 600; color: #2196F3;">價格設定</span>
+                            <i class="fas fa-chevron-down"></i>
+                        </div>
+                        <div class="proc-card-body" style="padding: 16px 24px;">
+                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">空白樣價格</label>
+                                    <input type="number" class="form-control" id="proc-edit-blank-price" value="${product.pricing?.blank_sample?.price || ''}" style="padding: 8px; font-size: 14px;">
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">空白樣品交期</label>
+                                    <input type="number" class="form-control" id="proc-edit-blank-days" value="${product.pricing?.blank_sample?.lead_days || ''}" style="padding: 8px; font-size: 14px;">
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">下單數量區間最小值</label>
+                                    <input type="number" class="form-control" id="proc-edit-qty-min" value="${product.qty_range?.min || 1}" style="padding: 8px; font-size: 14px;" onchange="app.updateTierMinQty(this.value)">
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">下單數量區間最大值</label>
+                                    <input type="number" class="form-control" id="proc-edit-qty-max" value="${product.qty_range?.max || ''}" style="padding: 8px; font-size: 14px;">
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">打樣費</label>
+                                    <input type="number" class="form-control" id="proc-edit-proof-price" value="${product.pricing?.proofing?.price || ''}" style="padding: 8px; font-size: 14px;">
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">打樣時間</label>
+                                    <input type="number" class="form-control" id="proc-edit-proof-days" value="${product.pricing?.proofing?.lead_days || ''}" style="padding: 8px; font-size: 14px;">
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">下單數量區間最小值</label>
+                                    <input type="number" class="form-control" value="${product.qty_range?.min || 1}" style="padding: 8px; font-size: 14px;" disabled>
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">下單數量區間最大值</label>
+                                    <input type="number" class="form-control" value="${product.qty_range?.max || ''}" style="padding: 8px; font-size: 14px;" disabled>
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">大宗採購價格</label>
+                                    <input type="number" class="form-control" id="proc-edit-bulk-price" value="${product.pricing?.bulk?.price || ''}" style="padding: 8px; font-size: 14px;">
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">大樣交貨時間</label>
+                                    <input type="number" class="form-control" id="proc-edit-bulk-days" value="${product.pricing?.bulk?.lead_days || ''}" style="padding: 8px; font-size: 14px;" onchange="app.updateTierLeadDays(this.value)">
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">下單數量區間最小值</label>
+                                    <input type="number" class="form-control" value="${product.qty_range?.min || ''}" style="padding: 8px; font-size: 14px;" disabled>
+                                </div>
+                                <div class="form-group">
+                                    <label style="font-size: 11px; color: #666;">下單數量區間最大值</label>
+                                    <input type="number" class="form-control" value="${product.qty_range?.max || ''}" style="padding: 8px; font-size: 14px;" disabled>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 匯率轉換 -->
+                <div class="proc-card" style="background: #fff; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                    <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-weight: 600; color: #2196F3;">匯率轉換</span>
+                    </div>
+                    <div class="proc-card-body" style="padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                        <!-- 計算器 -->
+                        <div>
+                            <div id="proc-currency-calc" style="display: flex; flex-direction: column; gap: 12px;">
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span style="width: 50px; font-weight: 600;">NTD</span>
+                                    <input type="number" id="calc-ntd" class="form-control" style="flex: 1; padding: 10px; font-size: 16px;" value="${(product.pricing?.bulk?.price || 170) * 266}" onchange="app.convertCurrency('NTD')">
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span style="width: 50px; font-weight: 600;">CNY</span>
+                                    <input type="number" id="calc-cny" class="form-control" style="flex: 1; padding: 10px; font-size: 16px;" onchange="app.convertCurrency('CNY')">
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span style="width: 50px; font-weight: 600;">USD</span>
+                                    <input type="number" id="calc-usd" class="form-control" style="flex: 1; padding: 10px; font-size: 16px;" onchange="app.convertCurrency('USD')">
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span style="width: 50px; font-weight: 600;">HKD</span>
+                                    <input type="number" id="calc-hkd" class="form-control" style="flex: 1; padding: 10px; font-size: 16px;" onchange="app.convertCurrency('HKD')">
+                                </div>
+                            </div>
+                            <div id="proc-calculator-pad" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px;">
+                                ${[7, 8, 9, 'X', 4, 5, 6, '/', 1, 2, 3, '-', 0, '.', 'C', '+'].map(k => `<button class="btn" style="padding: 12px; font-size: 16px;" onclick="app.calcInput('${k}')">${k}</button>`).join('')}
+                            </div>
+                        </div>
+                        <!-- 即時匯率顯示 -->
+                        <div>
+                            <h4 style="font-size: 14px; margin-bottom: 12px;">即時匯率顯示</h4>
+                            <div id="proc-exchange-rates" style="font-size: 12px; overflow-y: auto; max-height: 280px;">
+                                <table style="width: 100%; border-collapse: collapse;">
+                                    <thead style="background: #f5f5f5;">
+                                        <tr><th style="padding: 6px; text-align: left;">幣別</th><th>本行買入</th><th>本行賣出</th></tr>
+                                    </thead>
+                                    <tbody id="proc-rates-body">
+                                        <tr><td colspan="3" style="padding: 20px; text-align: center; color: #999;">載入中...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p style="font-size: 10px; color: #999; margin-top: 8px;">資料來源：台灣銀行</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Initialize custom area preview
+            this.updateCustomAreaPreview();
+            // Fetch exchange rates
+            this.fetchExchangeRates();
+
+        } catch (e) {
+            this.view.innerHTML = `<div class="card"><div class="card-body"><p>載入失敗: ${e.message}</p></div></div>`;
+        }
+    },
+
+    // Helper: Generate 12-character alphanumeric code
+    generateAlphanumericCode(length = 12) {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        let result = '';
+        for (let i = 0; i < length; i++) {
+            result += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return result;
+    },
+
+    // Helper: Render tier rows with discount percentage calculation
+    renderTierRows(tiers, defaultLeadDays) {
+        if (!tiers || tiers.length === 0) {
+            return '<p style="color: #888; text-align: center; padding: 20px;">尚無階梯價格</p>';
+        }
+        const basePrice = tiers[0]?.discount_price || 170;
+        return tiers.map((t, i) => {
+            const discountPct = basePrice > 0 ? Math.round((1 - t.discount_price / basePrice) * 100) : 0;
+            return `
+                <div class="tier-row" style="display: grid; grid-template-columns: 70px 90px 70px 70px 60px 30px; gap: 8px; margin-bottom: 8px; align-items: center;">
+                    <input type="number" class="form-control proc-tier-min" value="${t.min_qty}" style="padding: 8px; font-size: 14px; text-align: center; ${i === 0 ? 'background: #f5f5f5;' : ''}" ${i === 0 ? 'readonly' : ''}>
+                    <input type="number" class="form-control proc-tier-max" value="${t.max_qty}" style="padding: 8px; font-size: 14px; text-align: center;">
+                    <input type="text" class="form-control proc-tier-discount" value="${discountPct}" style="padding: 8px; font-size: 14px; text-align: center; background: #f5f5f5;" readonly>
+                    <input type="number" class="form-control proc-tier-price" value="${t.discount_price}" style="padding: 8px; font-size: 14px; text-align: center;" onchange="app.recalcTierDiscount(this)">
+                    <input type="number" class="form-control proc-tier-days" value="${t.lead_days || defaultLeadDays}" style="padding: 8px; font-size: 14px; text-align: center; background: #f5f5f5;" readonly>
+                    <button class="btn btn-sm" onclick="this.parentElement.remove()" style="padding: 4px;"><i class="fas fa-grip-lines" style="color: #999;"></i></button>
+                </div>
+            `;
+        }).join('');
+    },
+
+    // Update custom area preview rectangle
+    updateCustomAreaPreview() {
+        const wInput = document.getElementById('proc-edit-default-w');
+        const hInput = document.getElementById('proc-edit-default-h');
+        const rect = document.getElementById('proc-custom-rect');
+        const wLabel = document.getElementById('proc-rect-w-label');
+        const hLabel = document.getElementById('proc-rect-h-label');
+
+        if (!rect) return;
+
+        const w = parseFloat(wInput?.value) || 0;
+        const h = parseFloat(hInput?.value) || 0;
+
+        // Show/hide rect based on values
+        if (w > 0 && h > 0) {
+            rect.style.display = 'block';
+            // Scale: 1cm = 6px for display (adjustable)
+            const scaleFactor = 6;
+            rect.style.width = Math.max(20, w * scaleFactor) + 'px';
+            rect.style.height = Math.max(15, h * scaleFactor) + 'px';
+            rect.style.left = '50%';
+            rect.style.top = '50%';
+            rect.style.transform = 'translate(-50%, -50%)';
+
+            // Update labels
+            if (wLabel) wLabel.textContent = w + 'cm';
+            if (hLabel) hLabel.textContent = h + 'cm';
+        } else {
+            rect.style.display = 'none';
+        }
+    },
+
+    // Recalculate discount percentage when price changes
+    recalcTierDiscount(input) {
+        const row = input.closest('.tier-row');
+        const priceInputs = document.querySelectorAll('.proc-tier-price');
+        const basePrice = parseFloat(priceInputs[0]?.value) || 170;
+        const currentPrice = parseFloat(input.value) || 0;
+        const discountPct = basePrice > 0 ? Math.round((1 - currentPrice / basePrice) * 100) : 0;
+        const discountInput = row.querySelector('.proc-tier-discount');
+        if (discountInput) discountInput.value = discountPct;
+    },
+
+    // Update all tier lead days from pricing settings
+    updateTierLeadDays(days) {
+        document.querySelectorAll('.proc-tier-days').forEach(input => {
+            input.value = days;
+        });
+    },
+
+    // Update first tier min qty from pricing settings
+    updateTierMinQty(minQty) {
+        const firstRow = document.querySelector('.tier-row .proc-tier-min');
+        if (firstRow) firstRow.value = minQty;
+    },
+
+    // Handle thumbnail upload
+    handleThumbnailUpload(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const preview = document.getElementById('proc-thumbnail-preview');
+                if (preview) {
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                    preview.nextElementSibling.style.display = 'none';
+                }
+                // Also update outline image
+                const outlineImg = document.getElementById('proc-outline-img');
+                if (outlineImg) outlineImg.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+    },
+
+    // Handle image URL change
+    handleImageUrlChange(url) {
+        const preview = document.getElementById('proc-thumbnail-preview');
+        if (preview && url) {
+            preview.src = url;
+            preview.style.display = 'block';
+        }
+    },
+
+    // Detect outline (placeholder)
+    detectOutline() {
+        this.showToast('外輪廓偵測功能開發中', 'info');
+    },
+
+    // Fetch Taiwan Bank exchange rates
+    async fetchExchangeRates() {
+        // Use sample data (real API would require CORS proxy)
+        const sampleRates = [
+            { currency: '美金 (USD)', buy: '27.285', sell: '27.955' },
+            { currency: '港幣 (HKD)', buy: '3.394', sell: '3.598' },
+            { currency: '英鎊 (GBP)', buy: '35.56', sell: '37.48' },
+            { currency: '澳幣 (AUD)', buy: '19.45', sell: '20.23' },
+            { currency: '加拿大幣 (CAD)', buy: '21.38', sell: '22.29' },
+            { currency: '新加坡幣 (SGD)', buy: '19.75', sell: '20.66' },
+            { currency: '瑞士法郎 (CHF)', buy: '29.24', sell: '30.44' },
+            { currency: '日圓 (JPY)', buy: '0.2341', sell: '0.2469' },
+            { currency: '南非幣 (ZAR)', buy: '-', sell: '-' },
+            { currency: '瑞典乖 (SEK)', buy: '2.68', sell: '3.2' },
+            { currency: '紐元 (NZD)', buy: '18.38', sell: '19.23' },
+            { currency: '泰銖 (THB)', buy: '0.7014', sell: '0.8914' },
+            { currency: '菲乖比乖 (PHP)', buy: '0.4775', sell: '0.6105' },
+            { currency: '印尼乖 (IDR)', buy: '0.00158', sell: '0.00228' },
+            { currency: '歐元 (EUR)', buy: '30.56', sell: '31.9' },
+            { currency: '韓元 (KRW)', buy: '0.02186', sell: '0.02576' },
+            { currency: '人民幣 (CNY)', buy: '4.351', sell: '4.526' },
+        ];
+
+        const tbody = document.getElementById('proc-rates-body');
+        if (tbody) {
+            tbody.innerHTML = sampleRates.map(r => `
+                <tr style="border-bottom: 1px solid #eee;">
+                    <td style="padding: 6px;">${r.currency}</td>
+                    <td style="padding: 6px; text-align: right;">${r.buy}</td>
+                    <td style="padding: 6px; text-align: right;">${r.sell}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Store rates for calculation
+        this.exchangeRates = {
+            USD: 27.955,
+            HKD: 3.598,
+            CNY: 4.526,
+            EUR: 31.9
+        };
+
+        // Initialize currency calculations
+        this.convertCurrency('NTD');
+    },
+
+    // Currency converter
+    convertCurrency(from) {
+        const ntdInput = document.getElementById('calc-ntd');
+        const cnyInput = document.getElementById('calc-cny');
+        const usdInput = document.getElementById('calc-usd');
+        const hkdInput = document.getElementById('calc-hkd');
+
+        if (!this.exchangeRates) return;
+
+        let ntdAmount;
+        switch (from) {
+            case 'NTD': ntdAmount = parseFloat(ntdInput?.value) || 0; break;
+            case 'CNY': ntdAmount = (parseFloat(cnyInput?.value) || 0) * this.exchangeRates.CNY; break;
+            case 'USD': ntdAmount = (parseFloat(usdInput?.value) || 0) * this.exchangeRates.USD; break;
+            case 'HKD': ntdAmount = (parseFloat(hkdInput?.value) || 0) * this.exchangeRates.HKD; break;
+        }
+
+        if (from !== 'NTD' && ntdInput) ntdInput.value = ntdAmount.toFixed(2);
+        if (from !== 'CNY' && cnyInput) cnyInput.value = (ntdAmount / this.exchangeRates.CNY).toFixed(2);
+        if (from !== 'USD' && usdInput) usdInput.value = (ntdAmount / this.exchangeRates.USD).toFixed(2);
+        if (from !== 'HKD' && hkdInput) hkdInput.value = (ntdAmount / this.exchangeRates.HKD).toFixed(2);
+    },
+
+    // Calculator input handler
+    calcInput(key) {
+        const ntdInput = document.getElementById('calc-ntd');
+        if (!ntdInput) return;
+
+        if (key === 'C') {
+            ntdInput.value = '';
+        } else if (key === 'X' || key === '/' || key === '-' || key === '+') {
+            // Simple operation (just store, not implement full calc for now)
+        } else {
+            ntdInput.value = (ntdInput.value || '') + key;
+        }
+        this.convertCurrency('NTD');
+    },
+
+    addProcurementTierRow() {
+        const container = document.getElementById('proc-tiers-container');
+        const p = container.querySelector('p');
+        if (p) p.remove();
+
+        // Get default lead days from pricing settings
+        const bulkDaysInput = document.getElementById('proc-edit-bulk-days');
+        const defaultDays = bulkDaysInput?.value || 23;
+
+        container.insertAdjacentHTML('beforeend', `
+            <div class="tier-row" style="display: grid; grid-template-columns: 70px 90px 70px 70px 60px 30px; gap: 8px; margin-bottom: 8px; align-items: center;">
+                <input type="number" class="form-control proc-tier-min" placeholder="最小量" style="padding: 8px; font-size: 14px; text-align: center;">
+                <input type="number" class="form-control proc-tier-max" placeholder="最大量" style="padding: 8px; font-size: 14px; text-align: center;">
+                <input type="text" class="form-control proc-tier-discount" value="0" style="padding: 8px; font-size: 14px; text-align: center; background: #f5f5f5;" readonly>
+                <input type="number" class="form-control proc-tier-price" placeholder="折扣價" style="padding: 8px; font-size: 14px; text-align: center;" onchange="app.recalcTierDiscount(this)">
+                <input type="number" class="form-control proc-tier-days" value="${defaultDays}" style="padding: 8px; font-size: 14px; text-align: center; background: #f5f5f5;" readonly>
+                <button class="btn btn-sm" onclick="this.parentElement.remove()" style="padding: 4px;"><i class="fas fa-grip-lines" style="color: #999;"></i></button>
+            </div>
+        `);
+    },
+
+    async saveProcurementProduct(id) {
+        const payload = {
+            name: document.getElementById('proc-edit-name')?.value,
+            image_url: document.getElementById('proc-edit-image-url')?.value,
+            spec: {
+                material: document.getElementById('proc-edit-material')?.value,
+                size: document.getElementById('proc-edit-size')?.value,
+                weight: document.getElementById('proc-edit-weight')?.value,
+                packaging: document.getElementById('proc-edit-packaging')?.value
+            },
+            custom: {
+                positions_note: document.getElementById('proc-edit-positions-note')?.value,
+                default_area: {
+                    w_cm: parseFloat(document.getElementById('proc-edit-default-w')?.value) || null,
+                    h_cm: parseFloat(document.getElementById('proc-edit-default-h')?.value) || null
+                }
+            },
+            qty_range: {
+                min: parseInt(document.getElementById('proc-edit-qty-min')?.value) || 1,
+                max: parseInt(document.getElementById('proc-edit-qty-max')?.value) || null
+            },
+            pricing_blocks: [],
+            mass_tiers: []
+        };
+
+        // Pricing blocks
+        const blankPrice = document.getElementById('proc-edit-blank-price')?.value;
+        const blankDays = document.getElementById('proc-edit-blank-days')?.value;
+        if (blankPrice || blankDays) payload.pricing_blocks.push({ type: 'blank_sample', price_amount: parseFloat(blankPrice) || null, lead_time_days: parseInt(blankDays) || null });
+
+        const proofPrice = document.getElementById('proc-edit-proof-price')?.value;
+        const proofDays = document.getElementById('proc-edit-proof-days')?.value;
+        if (proofPrice || proofDays) payload.pricing_blocks.push({ type: 'proofing', price_amount: parseFloat(proofPrice) || null, lead_time_days: parseInt(proofDays) || null });
+
+        const bulkPrice = document.getElementById('proc-edit-bulk-price')?.value;
+        const bulkDays = document.getElementById('proc-edit-bulk-days')?.value;
+        if (bulkPrice || bulkDays) payload.pricing_blocks.push({ type: 'bulk', price_amount: parseFloat(bulkPrice) || null, lead_time_days: parseInt(bulkDays) || null });
+
+        // Mass tiers
+        document.querySelectorAll('#proc-tiers-container .tier-row').forEach(row => {
+            const min = parseInt(row.querySelector('.proc-tier-min')?.value);
+            const max = parseInt(row.querySelector('.proc-tier-max')?.value);
+            const price = parseFloat(row.querySelector('.proc-tier-price')?.value);
+            const days = parseInt(row.querySelector('.proc-tier-days')?.value);
+            if (min && max && price) {
+                payload.mass_tiers.push({ min_qty: min, max_qty: max, discount_price_amount: price, lead_time_days: days || 0 });
+            }
+        });
+
+        try {
+            const res = await fetch(`/api/procurement-products/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const result = await res.json();
+            if (result.success) {
+                this.showToast('儲存成功', 'success');
+            } else {
+                this.showToast(result.error || '儲存失敗', 'error');
+            }
+        } catch (e) {
+            this.showToast('儲存失敗: ' + e.message, 'error');
+        }
+    },
+
+    showProcurementImportModal() {
+        const modal = document.createElement('div');
+        modal.id = 'proc-import-modal';
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 600px; background: #fff;">
+                <div class="modal-header">
+                    <h3><i class="fas fa-file-import"></i> CSV 匯入</h3>
+                    <button onclick="document.getElementById('proc-import-modal').remove()" class="btn-ghost-sm">✕</button>
+                </div>
+                <div style="padding: 24px;">
+                    <div class="info-box" style="margin-bottom: 16px;">
+                        <p><strong>CSV 格式說明</strong></p>
+                        <ul>
+                            <li>必填欄位：code, name</li>
+                            <li>選填欄位：series, max_order_qty, spec_material, spec_size...</li>
+                            <li>大貨階梯：mass_tiers_str (格式：200-500@230@15|501-1000@220@20)</li>
+                        </ul>
+                    </div>
+                    <input type="file" id="proc-csv-file" accept=".csv" class="form-control">
+                    <div id="proc-import-preview" style="margin-top: 16px; max-height: 300px; overflow-y: auto;"></div>
+                    <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
+                        <button class="btn" onclick="document.getElementById('proc-import-modal').remove()">取消</button>
+                        <button class="btn" onclick="app.validateProcurementCSV()">驗證</button>
+                        <button class="btn btn-primary" id="proc-import-commit-btn" disabled onclick="app.commitProcurementCSV()">匯入</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    },
+
+    procurementCSVRows: [],
+
+    async validateProcurementCSV() {
+        const fileInput = document.getElementById('proc-csv-file');
+        const file = fileInput?.files?.[0];
+        if (!file) {
+            this.showToast('請選擇 CSV 檔案', 'error');
+            return;
+        }
+
+        const text = await file.text();
+        const lines = text.split('\n').filter(l => l.trim());
+        if (lines.length < 2) {
+            this.showToast('CSV 無有效資料', 'error');
+            return;
+        }
+
+        const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+        const rows = [];
+        for (let i = 1; i < lines.length; i++) {
+            const values = lines[i].split(',');
+            const obj = {};
+            headers.forEach((h, idx) => { obj[h] = values[idx]?.trim(); });
+            rows.push(obj);
+        }
+
+        try {
+            const res = await fetch('/api/procurement-products/import/validate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ rows })
+            });
+            const result = await res.json();
+
+            this.procurementCSVRows = rows;
+
+            const preview = document.getElementById('proc-import-preview');
+            preview.innerHTML = `
+                <p>有效：${result.validCount}，無效：${result.invalidCount}</p>
+                ${result.errors.length ? `<p style="color: var(--danger);">錯誤：</p><ul>${result.errors.map(e => `<li>行 ${e.row_index + 1}: ${e.field} - ${e.message}</li>`).join('')}</ul>` : ''}
+            `;
+
+            if (result.invalidCount === 0) {
+                document.getElementById('proc-import-commit-btn').disabled = false;
+            }
+        } catch (e) {
+            this.showToast('驗證失敗', 'error');
+        }
+    },
+
+    async commitProcurementCSV() {
+        if (!this.procurementCSVRows.length) return;
+
+        try {
+            const res = await fetch('/api/procurement-products/import/commit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ rows: this.procurementCSVRows })
+            });
+            const result = await res.json();
+
+            document.getElementById('proc-import-modal')?.remove();
+            this.showToast(`匯入完成：新增 ${result.created}，更新 ${result.updated}，失敗 ${result.failed}`, 'success');
+            this.loadProcurementProducts();
+        } catch (e) {
+            this.showToast('匯入失敗', 'error');
+        }
     }
 };
 

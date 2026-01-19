@@ -28,14 +28,14 @@
     --fold-easing: cubic-bezier(0.16, 1, 0.3, 1);
 
     /* UI Designer Layout Variables */
-    --sidebar-width: 183px;
+    --sidebar-width: 210px;
     --logo-size: 20px;
     --logo-padding: 30px;
     --logo-header-height: 48px;
     --logo-align: center;
     --logo-scale: 0.9;
-    --logo-offset-x: 0px;
-    --logo-offset-y: 1px;
+    --logo-offset-x: -6px;
+    --logo-offset-y: 3px;
     --logo-display: block;
     --btn-radius: 7px;
     --table-padding: 14px;
@@ -58,6 +58,26 @@
     --sb-item-padding-h: 13px;
     --sb-icon-size: 1.1rem;
     --sb-icon-display: inline-block;
+
+    /* Supply Chain Themes */
+    --theme-factory: #ff9800;
+    --theme-processor: #f44336;
+    --theme-logistics: #2196f3;
+}
+
+.theme-factory {
+    --primary: var(--theme-factory);
+    --gradient-1: linear-gradient(135deg, #ff9800, #f57c00);
+}
+
+.theme-processor {
+    --primary: var(--theme-processor);
+    --gradient-1: linear-gradient(135deg, #f44336, #d32f2f);
+}
+
+.theme-logistics {
+    --primary: var(--theme-logistics);
+    --gradient-1: linear-gradient(135deg, #2196f3, #1976d2);
 }
 
 * {
@@ -366,6 +386,23 @@ body {
 
 .card.is-folded .card-body {
     display: none;
+}
+
+/* Procurement Card Collapse */
+.proc-card.collapsed .proc-card-body {
+    display: none !important;
+}
+
+.proc-card.collapsed .proc-card-header i.fa-chevron-down {
+    transform: rotate(-90deg);
+}
+
+.proc-card .proc-card-header i.fa-chevron-down {
+    transition: transform 0.3s ease;
+}
+
+.proc-card .proc-card-body {
+    transition: all 0.3s ease;
 }
 
 /* Buttons */
@@ -693,7 +730,7 @@ input:checked+.slider:before {
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.5);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -719,6 +756,13 @@ input:checked+.slider:before {
     max-height: 90vh;
     overflow-y: auto;
     box-shadow: var(--shadow-lg);
+    animation: slideUp 0.2s ease;
+}
+
+.modal-content {
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
     animation: slideUp 0.2s ease;
 }
 
@@ -1161,4 +1205,448 @@ input:checked+.slider:before {
     .form-row {
         flex-direction: column;
     }
+}
+
+/* =========================================
+   Front-end Mirror Styles (Product Preview)
+   ========================================= */
+.preview-card {
+    background: white;
+    border-radius: 16px;
+    padding: 24px;
+    font-family: 'Outfit', sans-serif;
+    color: #1a1a1a;
+}
+
+.prev-badge-status {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.prev-step-title {
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #b0b0b0;
+    margin: 16px 0 8px 0;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.prev-color-group {
+    display: flex;
+    gap: 12px;
+}
+
+.prev-color-chip {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 2px solid white;
+    box-shadow: 0 0 0 1px #eee;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.prev-color-chip.active {
+    box-shadow: 0 0 0 2px #00a1e9;
+}
+
+.prev-spec-pill {
+    display: inline-block;
+    padding: 6px 16px;
+    background: #00a1e9;
+    color: white;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.prev-input-mock {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 12px;
+    background: #fdfdfd;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.8rem;
+    color: #9ca3af;
+}
+
+.prev-input-mock i {
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.prev-input-mock i:hover {
+    color: var(--primary);
+}
+
+.prev-print-box {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    gap: 12px;
+    background: white;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.prev-print-box .left {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.prev-print-box img {
+    width: 40px;
+    height: 40px;
+    border-radius: 4px;
+    background: #f0f0f0;
+}
+
+.prev-order-mode {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.prev-radio-indicator {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #ddd;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.prev-order-mode.active .prev-radio-indicator {
+    border-color: #00a1e9;
+}
+
+.prev-order-mode.active .prev-radio-indicator::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #00a1e9;
+}
+
+.prev-qty-controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-left: 30px;
+    background: #f9f9f9;
+    padding: 4px 12px;
+    border-radius: 20px;
+    width: fit-content;
+}
+
+.prev-qty-action {
+    color: #1a1a1a;
+    font-weight: 900;
+    cursor: pointer;
+}
+
+.prev-price-tag {
+    color: #00a1e9;
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+.prev-bottom-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.prev-btn-outline {
+    border: 1px solid #1a1a1a;
+    background: white;
+    color: #1a1a1a;
+    border-radius: 8px;
+    font-weight: 800;
+    padding: 14px;
+    text-align: center;
+    font-size: 0.9rem;
+}
+
+.prev-btn-cart {
+    background: #1a1a1a;
+    color: white;
+    border-radius: 8px;
+    font-weight: 800;
+    padding: 14px;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.9rem;
+}
+
+/* =========================================
+   Product Editor Header & Action Styles
+   ========================================= */
+.edit-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 68px;
+    background: transparent;
+    z-index: 1100;
+    padding: 0 66px 0 64px;
+    /* Right 66px, Left 64px */
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+}
+
+.edit-header-container {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: space-between;
+    /* Separate Left from Combined Right */
+    align-items: center;
+    pointer-events: auto;
+}
+
+/* Sync with collapsed sidebar status */
+.sidebar.collapsed+.main-content .edit-header {
+    left: var(--sb-width-collapsed);
+}
+
+.edit-header-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.title-large {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: #1a1a1a;
+    margin: 0;
+}
+
+.status-tag {
+    background: #f0fdf4;
+    color: #16a34a;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    border: 1px solid #dcfce7;
+}
+
+
+.btn-ghost-sm {
+    background: transparent;
+    border: none;
+    color: #666;
+    font-size: 0.9rem;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-ghost-sm:hover {
+    color: #1a1a1a;
+}
+
+.btn-pill {
+    border-radius: 30px;
+    padding: 10px 24px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    border: none;
+}
+
+.btn-pill-blue {
+    background: #00a1e9;
+    color: white;
+}
+
+.btn-pill-green {
+    background: #22c55e;
+    color: white;
+}
+
+/* Adjust main layout */
+.edit-content-grid {
+    margin-top: 51px;
+}
+
+/* =====================
+   Login Page Styles
+   ===================== */
+
+#login-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(135deg, #0099de 0%, #4b4fc6 100%);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.login-container {
+    width: 100%;
+    max-width: 420px;
+    padding: 20px;
+}
+
+.login-card {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+}
+
+.login-header {
+    padding: 40px 40px 24px;
+    text-align: center;
+}
+
+.login-header h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--text-main);
+}
+
+.login-body {
+    padding: 0 40px 32px;
+}
+
+.login-footer {
+    padding: 16px 40px;
+    background: var(--bg);
+    text-align: center;
+    border-top: 1px solid var(--border);
+}
+
+/* User Dropdown */
+.user-profile {
+    position: relative;
+    cursor: pointer;
+}
+
+.user-dropdown {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow-lg);
+    min-width: 150px;
+    display: none;
+    z-index: 1000;
+    margin-top: 8px;
+}
+
+.user-dropdown.show {
+    display: block;
+}
+
+/* Custom Numeric Input Spinner */
+.proc-input-spinner {
+    position: relative;
+    width: 100%;
+}
+
+.proc-input-spinner .form-control {
+    padding-right: 32px !important;
+}
+
+.proc-input-spinner .spinner-btn-group {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    bottom: 4px;
+    width: 24px;
+    background: #f2f2f2;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 5;
+}
+
+.proc-input-spinner .spinner-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #555;
+    font-size: 8px;
+    transition: background 0.1s;
+    user-select: none;
+}
+
+.proc-input-spinner .spinner-btn:hover {
+    background: #e8e8e8;
+}
+
+.proc-input-spinner .spinner-btn:first-child {
+    border-bottom: 0.5px solid #dee2e6;
+}
+
+.proc-input-spinner input[type="number"]::-webkit-inner-spin-button,
+.proc-input-spinner input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.proc-input-spinner input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.dropdown-item {
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: background 0.2s;
+    color: var(--text-main);
+}
+
+.dropdown-item:hover {
+    background: var(--bg-hover);
+}
+
+.dropdown-item i {
+    color: var(--danger);
 }

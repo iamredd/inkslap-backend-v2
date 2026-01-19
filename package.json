@@ -6,6 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "reset": "rm -f ./inkslap.db && nodemon server.js",
+    "backup": "cp ./inkslap.db ./inkslap.db.backup.$(date +%Y%m%d_%H%M%S)",
+    "restore": "cp ./inkslap.db.backup.* ./inkslap.db 2>/dev/null || echo 'No backup found'",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -16,7 +19,9 @@
     "cors": "^2.8.5",
     "csv-parser": "^3.2.0",
     "express": "^5.2.1",
+    "form-data": "^4.0.5",
     "multer": "^2.0.2",
+    "node-fetch": "^3.3.2",
     "nodemon": "^3.1.11",
     "sqlite3": "^5.1.7",
     "uuid": "^13.0.0",
