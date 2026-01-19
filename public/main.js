@@ -4411,9 +4411,10 @@ const app = {
         if (!tiers || tiers.length === 0) {
             return '<p style="color: #888; text-align: center; padding: 20px;">尚無階梯價格</p>';
         }
-        const basePrice = tiers[0]?.discount_price || 170;
+        const basePrice = tiers[0]?.discount_price || 0;
         return tiers.map((t, i) => {
-            const discountPct = basePrice > 0 ? Math.round((1 - t.discount_price / basePrice) * 100) : 0;
+            // 折扣百分比 = (基準價 - 當前價) / 基準價 × 100
+            const discountPct = basePrice > 0 ? Math.round((basePrice - t.discount_price) / basePrice * 100) : 0;
             return `
                 <div class="tier-row" style="display: grid; grid-template-columns: 80px 90px 70px 70px 70px 40px; gap: 8px; margin-bottom: 8px; align-items: center;">
                     <input type="number" class="form-control proc-tier-min" value="${t.min_qty}" style="padding: 8px; font-size: 14px; text-align: center; ${i === 0 ? 'background: #f5f5f5;' : ''}" ${i === 0 ? 'readonly' : ''}>
@@ -4463,9 +4464,13 @@ const app = {
     recalcTierDiscount(input) {
         const row = input.closest('.tier-row');
         const priceInputs = document.querySelectorAll('.proc-tier-price');
-        const basePrice = parseFloat(priceInputs[0]?.value) || 170;
+        const basePrice = parseFloat(priceInputs[0]?.value) || 0;
         const currentPrice = parseFloat(input.value) || 0;
-        const discountPct = basePrice > 0 ? Math.round((1 - currentPrice / basePrice) * 100) : 0;
+
+        // 折扣百分比 = (基準價 - 當前價) / 基準價 × 100
+        // 第一列的折扣百分比永遠是 0
+        const discountPct = basePrice > 0 ? Math.round((basePrice - currentPrice) / basePrice * 100) : 0;
+
         const discountInput = row.querySelector('.proc-tier-discount');
         if (discountInput) discountInput.value = discountPct;
     },
