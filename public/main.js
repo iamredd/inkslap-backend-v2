@@ -4116,14 +4116,23 @@ const app = {
             const res = await fetch(`/api/procurement-products/${params.id}`);
             const product = await res.json();
 
-            if (product.error) {
-                this.view.innerHTML = `<div class="card"><div class="card-body"><p>${product.error}</p></div></div>`;
-                return;
+            // Transform pricing_blocks array to pricing object for easier access
+            product.pricing = {};
+            if (product.pricing_blocks) {
+                product.pricing_blocks.forEach(pb => {
+                    product.pricing[pb.type] = {
+                        price: pb.price_amount,
+                        lead_days: pb.lead_time_days,
+                        min_qty: pb.min_qty,
+                        max_qty: pb.max_qty,
+                        qty_step: pb.qty_step
+                    };
+                });
             }
 
             // Generate 12-char product code if not exists (alphanumeric)
             const displayCode = product.code || this.generateAlphanumericCode(12);
-            const thumbnailUrl = `/assets/img/${product.code}.png`;
+            const thumbnailUrl = product.image_url || `https://placehold.co/100x100?text=LOGO`;
 
             this.view.innerHTML = `
                 <!-- Header -->
@@ -4228,7 +4237,7 @@ const app = {
                                     <button class="btn btn-sm" onclick="app.removeBackground()" style="background: transparent; border: 1px solid #ddd; padding: 4px 8px; font-size: 11px;">去背</button>
                                 </div>
                                 <div id="proc-outline-container" style="position: relative;">
-                                    <img id="proc-outline-img" src="${thumbnailUrl}" style="max-height: 150px; opacity: 0.3;" onerror="this.style.display='none'">
+                                    <img id="proc-outline-img" src="${thumbnailUrl}" style="max-height: 150px; opacity: 1;" onerror="this.style.display='none'">
                                     <div id="proc-custom-rect" style="position: absolute; border: 2px solid #2196F3; background: rgba(33,150,243,0.1); cursor: move; display: ${product.custom?.default_area?.w_cm ? 'block' : 'none'};" data-w="${product.custom?.default_area?.w_cm || 20}" data-h="${product.custom?.default_area?.h_cm || 9}">
                                         <span id="proc-rect-w-label" style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #2196F3;">${product.custom?.default_area?.w_cm || 20}cm</span>
                                         <span id="proc-rect-h-label" style="position: absolute; right: -35px; top: 50%; transform: translateY(-50%); font-size: 11px; color: #2196F3;">${product.custom?.default_area?.h_cm || 9}cm</span>
@@ -4278,15 +4287,15 @@ const app = {
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最小值</label>
-                                    <input type="number" id="proc-edit-qty-min-1" value="${product.qty_range?.min_blank || product.qty_range?.min || ''}">
+                                    <input type="number" id="proc-edit-qty-min-1" value="${product.pricing?.blank_sample?.min_qty || ''}">
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最大值</label>
-                                    <input type="number" id="proc-edit-qty-max-1" value="${product.qty_range?.max || ''}">
+                                    <input type="number" id="proc-edit-qty-max-1" value="${product.pricing?.blank_sample?.max_qty || ''}">
                                 </div>
                                 <div class="price-cell">
                                     <label>數量遞減間隔</label>
-                                    <input type="number" id="proc-edit-qty-step-1" value="${product.qty_range?.step || ''}">
+                                    <input type="number" id="proc-edit-qty-step-1" value="${product.pricing?.blank_sample?.qty_step || ''}">
                                 </div>
 
                                 <!-- Row 2: 打樣費 -->
@@ -4300,15 +4309,15 @@ const app = {
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最小值</label>
-                                    <input type="number" id="proc-edit-qty-min-2" value="${product.qty_range?.min_proofing || product.qty_range?.min || ''}">
+                                    <input type="number" id="proc-edit-qty-min-2" value="${product.pricing?.proofing?.min_qty || ''}">
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最大值</label>
-                                    <input type="number" id="proc-edit-qty-max-2" value="${product.qty_range?.max || ''}">
+                                    <input type="number" id="proc-edit-qty-max-2" value="${product.pricing?.proofing?.max_qty || ''}">
                                 </div>
                                 <div class="price-cell">
                                     <label>數量遞減間隔</label>
-                                    <input type="number" id="proc-edit-qty-step-2" value="${product.qty_range?.step || ''}">
+                                    <input type="number" id="proc-edit-qty-step-2" value="${product.pricing?.proofing?.qty_step || ''}">
                                 </div>
 
                                 <!-- Row 3: 大宗採購價格 -->
@@ -4322,15 +4331,15 @@ const app = {
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最小值</label>
-                                    <input type="number" id="proc-edit-qty-min" value="${product.qty_range?.min_bulk || product.qty_range?.min || ''}" oninput="app.updateTierMinQty(this.value)">
+                                    <input type="number" id="proc-edit-qty-min" value="${product.pricing?.bulk?.min_qty || ''}" oninput="app.updateTierMinQty(this.value)">
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最大值</label>
-                                    <input type="number" id="proc-edit-qty-max" value="${product.qty_range?.max || ''}">
+                                    <input type="number" id="proc-edit-qty-max" value="${product.pricing?.bulk?.max_qty || ''}">
                                 </div>
                                 <div class="price-cell">
                                     <label>數量遞減間隔</label>
-                                    <input type="number" id="proc-edit-qty-step" value="${product.qty_range?.step || ''}">
+                                    <input type="number" id="proc-edit-qty-step" value="${product.pricing?.bulk?.qty_step || ''}">
                                 </div>
                             </div>
                         </div>
@@ -4550,6 +4559,52 @@ const app = {
         }
     },
 
+    // Handle Thumbnail Upload and Sync
+    handleThumbnailUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const dataUrl = e.target.result;
+            // Update Basic Info Preview
+            const preview = document.getElementById('proc-thumbnail-preview');
+            if (preview) {
+                preview.src = dataUrl;
+                preview.style.display = 'block';
+                if (preview.nextElementSibling) preview.nextElementSibling.style.display = 'none';
+            }
+            // Update Custom Info Preview
+            const outlineImg = document.getElementById('proc-outline-img');
+            if (outlineImg) {
+                outlineImg.src = dataUrl;
+                outlineImg.style.display = 'block';
+                outlineImg.style.opacity = '0.3'; // Reset opacity for custom area
+            }
+            // Update URL Input
+            const urlInput = document.getElementById('proc-edit-image-url');
+            if (urlInput) urlInput.value = dataUrl;
+        };
+        reader.readAsDataURL(file);
+    },
+
+    // Handle Image URL Change and Sync
+    handleImageUrlChange(url) {
+        // Update Basic Info Preview
+        const preview = document.getElementById('proc-thumbnail-preview');
+        if (preview) {
+            preview.src = url || '';
+            preview.style.display = url ? 'block' : 'none';
+            if (preview.nextElementSibling) preview.nextElementSibling.style.display = url ? 'none' : 'flex';
+        }
+        // Update Custom Info Preview
+        const outlineImg = document.getElementById('proc-outline-img');
+        if (outlineImg) {
+            outlineImg.src = url || '';
+            outlineImg.style.display = url ? 'block' : 'none';
+        }
+    },
+
     // Remove Background using remove.bg API
     async removeBackground() {
         const img = document.getElementById('proc-outline-img');
@@ -4726,24 +4781,65 @@ const app = {
         // Pricing blocks
         const blankPrice = document.getElementById('proc-edit-blank-price')?.value;
         const blankDays = document.getElementById('proc-edit-blank-days')?.value;
-        if (blankPrice || blankDays) payload.pricing_blocks.push({ type: 'blank_sample', price_amount: parseFloat(blankPrice) || null, lead_time_days: parseInt(blankDays) || null });
+        const blankMin = document.getElementById('proc-edit-qty-min-1')?.value;
+        const blankMax = document.getElementById('proc-edit-qty-max-1')?.value;
+        const blankStep = document.getElementById('proc-edit-qty-step-1')?.value;
+        if (blankPrice || blankDays || blankMin) {
+            payload.pricing_blocks.push({
+                type: 'blank_sample',
+                price_amount: parseFloat(blankPrice) || null,
+                lead_time_days: parseInt(blankDays) || null,
+                min_qty: parseInt(blankMin) || null,
+                max_qty: parseInt(blankMax) || null,
+                qty_step: parseInt(blankStep) || null
+            });
+        }
 
         const proofPrice = document.getElementById('proc-edit-proof-price')?.value;
         const proofDays = document.getElementById('proc-edit-proof-days')?.value;
-        if (proofPrice || proofDays) payload.pricing_blocks.push({ type: 'proofing', price_amount: parseFloat(proofPrice) || null, lead_time_days: parseInt(proofDays) || null });
+        const proofMin = document.getElementById('proc-edit-qty-min-2')?.value;
+        const proofMax = document.getElementById('proc-edit-qty-max-2')?.value;
+        const proofStep = document.getElementById('proc-edit-qty-step-2')?.value;
+        if (proofPrice || proofDays || proofMin) {
+            payload.pricing_blocks.push({
+                type: 'proofing',
+                price_amount: parseFloat(proofPrice) || null,
+                lead_time_days: parseInt(proofDays) || null,
+                min_qty: parseInt(proofMin) || null,
+                max_qty: parseInt(proofMax) || null,
+                qty_step: parseInt(proofStep) || null
+            });
+        }
 
         const bulkPrice = document.getElementById('proc-edit-bulk-price')?.value;
         const bulkDays = document.getElementById('proc-edit-bulk-days')?.value;
-        if (bulkPrice || bulkDays) payload.pricing_blocks.push({ type: 'bulk', price_amount: parseFloat(bulkPrice) || null, lead_time_days: parseInt(bulkDays) || null });
+        const bulkMin = document.getElementById('proc-edit-qty-min')?.value;
+        const bulkMax = document.getElementById('proc-edit-qty-max')?.value;
+        const bulkStep = document.getElementById('proc-edit-qty-step')?.value;
+        if (bulkPrice || bulkDays || bulkMin) {
+            payload.pricing_blocks.push({
+                type: 'bulk',
+                price_amount: parseFloat(bulkPrice) || null,
+                lead_time_days: parseInt(bulkDays) || null,
+                min_qty: parseInt(bulkMin) || null,
+                max_qty: parseInt(bulkMax) || null,
+                qty_step: parseInt(bulkStep) || null
+            });
+        }
 
         // Mass tiers
         document.querySelectorAll('#proc-tiers-container .tier-row').forEach(row => {
-            const min = parseInt(row.querySelector('.proc-tier-min')?.value);
-            const max = parseInt(row.querySelector('.proc-tier-max')?.value);
-            const price = parseFloat(row.querySelector('.proc-tier-price')?.value);
-            const days = parseInt(row.querySelector('.proc-tier-days')?.value);
-            if (min && max && price) {
-                payload.mass_tiers.push({ min_qty: min, max_qty: max, discount_price_amount: price, lead_time_days: days || 0 });
+            const min = row.querySelector('.proc-tier-min')?.value;
+            const max = row.querySelector('.proc-tier-max')?.value;
+            const price = row.querySelector('.proc-tier-price')?.value;
+            const days = row.querySelector('.proc-tier-days')?.value;
+            if (min || price) {
+                payload.mass_tiers.push({
+                    min_qty: parseInt(min) || 0,
+                    max_qty: parseInt(max) || 0,
+                    discount_price_amount: parseFloat(price) || 0,
+                    lead_time_days: parseInt(days) || 0
+                });
             }
         });
 
