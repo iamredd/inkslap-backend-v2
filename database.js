@@ -580,6 +580,8 @@ db.serialize(() => {
         custom_positions_note TEXT,
         custom_position_default_w_cm REAL,
         custom_position_default_h_cm REAL,
+        custom_position_default_x_px INTEGER DEFAULT 0,
+        custom_position_default_y_px INTEGER DEFAULT 0,
         custom_back_area_w_cm REAL,
         custom_back_area_h_cm REAL,
         custom_outline_image TEXT,
@@ -591,6 +593,9 @@ db.serialize(() => {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
+
+    db.run(`ALTER TABLE procurement_products ADD COLUMN custom_position_default_x_px INTEGER DEFAULT 0`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN custom_position_default_y_px INTEGER DEFAULT 0`, (err) => { });
 
     // Procurement product images
     db.run(`CREATE TABLE IF NOT EXISTS procurement_product_images (

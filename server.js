@@ -2016,7 +2016,12 @@ app.get('/api/procurement-products/:id', (req, res) => {
                     },
                     custom: {
                         positions_note: product.custom_positions_note,
-                        default_area: { w_cm: product.custom_position_default_w_cm, h_cm: product.custom_position_default_h_cm },
+                        default_area: {
+                            w_cm: product.custom_position_default_w_cm,
+                            h_cm: product.custom_position_default_h_cm,
+                            x_px: product.custom_position_default_x_px,
+                            y_px: product.custom_position_default_y_px
+                        },
                         back_area: { w_cm: product.custom_back_area_w_cm, h_cm: product.custom_back_area_h_cm },
                         outline_image: product.custom_outline_image,
                         mirrored_image: product.custom_mirrored_image,
@@ -2151,7 +2156,7 @@ app.patch('/api/procurement-products/:id', (req, res) => {
             name = COALESCE(?, name),
             series = COALESCE(?, series),
             status = COALESCE(?, status),
-            image_url = COALESCE(?, image_url),
+            image_url = ?,
             spec_material = COALESCE(?, spec_material),
             spec_size = COALESCE(?, spec_size),
             spec_weight = COALESCE(?, spec_weight),
@@ -2160,6 +2165,8 @@ app.patch('/api/procurement-products/:id', (req, res) => {
             custom_positions_note = COALESCE(?, custom_positions_note),
             custom_position_default_w_cm = COALESCE(?, custom_position_default_w_cm),
             custom_position_default_h_cm = COALESCE(?, custom_position_default_h_cm),
+            custom_position_default_x_px = COALESCE(?, custom_position_default_x_px),
+            custom_position_default_y_px = COALESCE(?, custom_position_default_y_px),
             custom_back_area_w_cm = COALESCE(?, custom_back_area_w_cm),
             custom_back_area_h_cm = COALESCE(?, custom_back_area_h_cm),
             custom_outline_image = COALESCE(?, custom_outline_image),
@@ -2171,7 +2178,7 @@ app.patch('/api/procurement-products/:id', (req, res) => {
             updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
         [name, series, status, image_url, specObj.material, specObj.size, specObj.weight, specObj.packaging, specObj.raw_text,
-            customObj.positions_note, defaultArea.w_cm, defaultArea.h_cm, backArea.w_cm, backArea.h_cm, customObj.outline_image, customObj.mirrored_image, customObj.box_positions, customObj.area_rule, customObj.color_rule, max_order_qty, id],
+            customObj.positions_note, defaultArea.w_cm, defaultArea.h_cm, defaultArea.x_px, defaultArea.y_px, backArea.w_cm, backArea.h_cm, customObj.outline_image, customObj.mirrored_image, customObj.box_positions, customObj.area_rule, customObj.color_rule, max_order_qty, id],
         function (err) {
             if (err) return res.status(500).json({ error: err.message });
             if (this.changes === 0) return res.status(404).json({ error: 'PRODUCT_NOT_FOUND' });

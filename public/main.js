@@ -4238,9 +4238,10 @@ const app = {
                                 </div>
                                 <div id="proc-outline-container" style="position: relative;">
                                     <img id="proc-outline-img" src="${thumbnailUrl}" style="max-height: 150px; opacity: 1;" onerror="this.style.display='none'">
-                                    <div id="proc-custom-rect" style="position: absolute; border: 2px solid #2196F3; background: rgba(33,150,243,0.1); cursor: move; display: ${product.custom?.default_area?.w_cm ? 'block' : 'none'};" data-w="${product.custom?.default_area?.w_cm || 20}" data-h="${product.custom?.default_area?.h_cm || 9}">
-                                        <span id="proc-rect-w-label" style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #2196F3;">${product.custom?.default_area?.w_cm || 20}cm</span>
-                                        <span id="proc-rect-h-label" style="position: absolute; right: -35px; top: 50%; transform: translateY(-50%); font-size: 11px; color: #2196F3;">${product.custom?.default_area?.h_cm || 9}cm</span>
+                                    <div id="proc-custom-rect" style="position: absolute; border: 2px solid #2196F3; background: rgba(33,150,243,0.1); cursor: move; display: ${product.custom?.default_area?.w_cm ? 'block' : 'none'}; left: ${product.custom?.default_area?.x_px || 0}px; top: ${product.custom?.default_area?.y_px || 0}px;" data-x="${product.custom?.default_area?.x_px || 0}" data-y="${product.custom?.default_area?.y_px || 0}">
+                                        <span id="proc-rect-w-label" style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #2196F3;">${product.custom?.default_area?.w_cm || 0}cm</span>
+                                        <span id="proc-rect-h-label" style="position: absolute; right: -35px; top: 50%; transform: translateY(-50%); font-size: 11px; color: #2196F3;">${product.custom?.default_area?.h_cm || 0}cm</span>
+                                        <div id="proc-rect-resize-handle" style="position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; background: #2196F3; cursor: nwse-resize; border-radius: 50%;"></div>
                                     </div>
                                 </div>
                             </div>
@@ -4397,6 +4398,7 @@ const app = {
 
             // Initialize custom area preview
             this.updateCustomAreaPreview();
+            this.initCustomRectInteraction();
             // Fetch exchange rates
             this.fetchExchangeRates();
 
@@ -4455,13 +4457,10 @@ const app = {
         // Show/hide rect based on values
         if (w > 0 && h > 0) {
             rect.style.display = 'block';
-            // Scale: 1cm = 6px for display (adjustable)
+            // Scale: 1cm = 6px for display
             const scaleFactor = 6;
-            rect.style.width = Math.max(20, w * scaleFactor) + 'px';
-            rect.style.height = Math.max(15, h * scaleFactor) + 'px';
-            rect.style.left = '50%';
-            rect.style.top = '50%';
-            rect.style.transform = 'translate(-50%, -50%)';
+            rect.style.width = (w * scaleFactor) + 'px';
+            rect.style.height = (h * scaleFactor) + 'px';
 
             // Update labels
             if (wLabel) wLabel.textContent = w + 'cm';
@@ -4469,6 +4468,78 @@ const app = {
         } else {
             rect.style.display = 'none';
         }
+    },
+
+    // Initialize dragging and resizing for custom area rect
+    initCustomRectInteraction() {
+        const rect = document.getElementById('proc-custom-rect');
+        const container = document.getElementById('proc-outline-container');
+        const handle = document.getElementById('proc-rect-resize-handle');
+        const wInput = document.getElementById('proc-edit-default-w');
+        const hInput = document.getElementById('proc-edit-default-h');
+
+        if (!rect || !container || !handle) return;
+
+        let isDragging = false;
+        let isResizing = false;
+        let startX, startY, startLeft, startTop, startW, startH;
+
+        // Move/Drag
+        rect.addEventListener('mousedown', (e) => {
+            if (e.target === handle) return;
+            isDragging = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            startLeft = parseInt(rect.style.left) || 0;
+            startTop = parseInt(rect.style.top) || 0;
+            e.preventDefault();
+        });
+
+        // Resize
+        handle.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            startW = rect.offsetWidth;
+            startH = rect.offsetHeight;
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                rect.style.left = (startLeft + dx) + 'px';
+                rect.style.top = (startTop + dy) + 'px';
+                rect.dataset.x = rect.style.left;
+                rect.dataset.y = rect.style.top;
+            }
+            if (isResizing) {
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                const newW = Math.max(10, startW + dx);
+                const newH = Math.max(5, startH + dy);
+                rect.style.width = newW + 'px';
+                rect.style.height = newH + 'px';
+
+                // Update inputs (Scale: 1cm = 6px)
+                const scaleFactor = 6;
+                wInput.value = (newW / scaleFactor).toFixed(1);
+                hInput.value = (newH / scaleFactor).toFixed(1);
+
+                // Update labels
+                const wLabel = document.getElementById('proc-rect-w-label');
+                const hLabel = document.getElementById('proc-rect-h-label');
+                if (wLabel) wLabel.textContent = wInput.value + 'cm';
+                if (hLabel) hLabel.textContent = hInput.value + 'cm';
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+            isResizing = false;
+        });
     },
 
     // Recalculate discount percentage when price changes
@@ -4624,6 +4695,7 @@ const app = {
             const formData = new FormData();
             formData.append('image_file', imgBlob, 'image.jpg');
             formData.append('size', 'auto');
+            formData.append('format', 'png'); // Explicitly request PNG for transparency
 
             const response = await fetch('https://api.remove.bg/v1.0/removebg', {
                 method: 'POST',
@@ -4635,8 +4707,19 @@ const app = {
                 const resultBlob = await response.blob();
                 const reader = new FileReader();
                 reader.onloadend = () => {
-                    img.src = reader.result;
-                    img.style.opacity = '1'; // Make it clear after removing background
+                    const dataUrl = reader.result;
+                    // Update all previews and the input field
+                    img.src = dataUrl;
+                    img.style.opacity = '1';
+                    const preview = document.getElementById('proc-thumbnail-preview');
+                    if (preview) {
+                        preview.src = dataUrl;
+                        preview.style.display = 'block';
+                        if (preview.nextElementSibling) preview.nextElementSibling.style.display = 'none';
+                    }
+                    const urlInput = document.getElementById('proc-edit-image-url');
+                    if (urlInput) urlInput.value = dataUrl;
+
                     this.showToast('去背完成', 'success');
                 };
                 reader.readAsDataURL(resultBlob);
@@ -4767,7 +4850,9 @@ const app = {
                 positions_note: document.getElementById('proc-edit-positions-note')?.value,
                 default_area: {
                     w_cm: parseFloat(document.getElementById('proc-edit-default-w')?.value) || null,
-                    h_cm: parseFloat(document.getElementById('proc-edit-default-h')?.value) || null
+                    h_cm: parseFloat(document.getElementById('proc-edit-default-h')?.value) || null,
+                    x_px: parseInt(document.getElementById('proc-custom-rect')?.style.left) || 0,
+                    y_px: parseInt(document.getElementById('proc-custom-rect')?.style.top) || 0
                 }
             },
             qty_range: {
