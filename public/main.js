@@ -4278,7 +4278,7 @@ const app = {
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最小值</label>
-                                    <input type="number" id="proc-edit-qty-min-1" value="${product.qty_range?.min || 1}" disabled>
+                                    <input type="number" id="proc-edit-qty-min-1" value="${product.qty_range?.min || ''}" oninput="app.updateTierMinQty(this.value)">
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最大值</label>
@@ -4286,7 +4286,7 @@ const app = {
                                 </div>
                                 <div class="price-cell">
                                     <label>數量遞減間隔</label>
-                                    <input type="number" id="proc-edit-qty-step-1" value="1">
+                                    <input type="number" id="proc-edit-qty-step-1" value="${product.qty_range?.step || ''}">
                                 </div>
 
                                 <!-- Row 2: 打樣費 -->
@@ -4300,7 +4300,7 @@ const app = {
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最小值</label>
-                                    <input type="number" id="proc-edit-qty-min-2" value="${product.qty_range?.min || 1}" disabled>
+                                    <input type="number" id="proc-edit-qty-min-2" value="${product.qty_range?.min || ''}" oninput="app.updateTierMinQty(this.value)">
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最大值</label>
@@ -4308,21 +4308,21 @@ const app = {
                                 </div>
                                 <div class="price-cell">
                                     <label>數量遞減間隔</label>
-                                    <input type="number" id="proc-edit-qty-step-2" value="1">
+                                    <input type="number" id="proc-edit-qty-step-2" value="${product.qty_range?.step || ''}">
                                 </div>
 
                                 <!-- Row 3: 大宗採購價格 -->
                                 <div class="price-cell">
                                     <label>大宗採購價格</label>
-                                    <input type="number" id="proc-edit-bulk-price" value="${product.pricing?.bulk?.price || ''}">
+                                    <input type="number" id="proc-edit-bulk-price" value="${product.pricing?.bulk?.price || ''}" oninput="app.updateTierPrice(this.value)">
                                 </div>
                                 <div class="price-cell">
                                     <label>大樣交貨時間</label>
-                                    <input type="number" id="proc-edit-bulk-days" value="${product.pricing?.bulk?.lead_days || ''}" onchange="app.updateTierLeadDays(this.value)">
+                                    <input type="number" id="proc-edit-bulk-days" value="${product.pricing?.bulk?.lead_days || ''}" oninput="app.updateTierLeadDays(this.value)">
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最小值</label>
-                                    <input type="number" id="proc-edit-qty-min" value="${product.qty_range?.min || 1}" onchange="app.updateTierMinQty(this.value)">
+                                    <input type="number" id="proc-edit-qty-min" value="${product.qty_range?.min || ''}" oninput="app.updateTierMinQty(this.value)">
                                 </div>
                                 <div class="price-cell">
                                     <label>下單數量區間最大值</label>
@@ -4330,7 +4330,7 @@ const app = {
                                 </div>
                                 <div class="price-cell">
                                     <label>數量遞減間隔</label>
-                                    <input type="number" id="proc-edit-qty-step" value="1">
+                                    <input type="number" id="proc-edit-qty-step" value="${product.qty_range?.step || ''}">
                                 </div>
                             </div>
                         </div>
@@ -4483,12 +4483,32 @@ const app = {
         });
     },
 
-    // 下單數量區間最小值 → 第一階梯最小購買數量（以下單數量區間最小值為主）
+    // 大宗採購價格 → 第一階梯折扣價
+    updateTierPrice(price) {
+        const firstRowPrice = document.querySelector('.tier-row .proc-tier-price');
+        if (firstRowPrice) {
+            firstRowPrice.value = price;
+            this.recalcTierDiscount(firstRowPrice);
+        }
+    },
+
+    // 下單數量區間最小值 → 第一階梯最小購買數量（連動所有最小值欄位）
     updateTierMinQty(minQty) {
         const firstRow = document.querySelector('.tier-row .proc-tier-min');
         if (firstRow) {
             firstRow.value = minQty;
         }
+        // 同步更新網格中所有的最小值輸入框
+        const inputs = [
+            document.getElementById('proc-edit-qty-min-1'),
+            document.getElementById('proc-edit-qty-min-2'),
+            document.getElementById('proc-edit-qty-min')
+        ];
+        inputs.forEach(input => {
+            if (input && input.value !== minQty) {
+                input.value = minQty;
+            }
+        });
     },
 
     // 第一階梯最小購買數量變更時，同步更新下單數量區間最小值
@@ -4497,6 +4517,11 @@ const app = {
         const qtyMinInput = document.getElementById('proc-edit-qty-min');
         if (firstTierMin && qtyMinInput) {
             qtyMinInput.value = firstTierMin.value;
+            // Update other grid inputs
+            const min1 = document.getElementById('proc-edit-qty-min-1');
+            const min2 = document.getElementById('proc-edit-qty-min-2');
+            if (min1) min1.value = firstTierMin.value;
+            if (min2) min2.value = firstTierMin.value;
         }
     },
 
