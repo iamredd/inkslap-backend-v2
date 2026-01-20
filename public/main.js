@@ -4347,60 +4347,92 @@ const app = {
                     </div>
                 </div>
 
-                <!-- 匯率轉換 -->
-                <div class="proc-card" style="background: #fff; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-                    <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-weight: 600; color: #2196F3;">匯率轉換</span>
-                    </div>
-                    <div class="proc-card-body" style="padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
-                        <!-- 計算器 -->
-                        <div>
-                            <div id="proc-currency-calc" style="display: flex; flex-direction: column; gap: 12px;">
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span style="width: 50px; font-weight: 600;">NTD</span>
-                                    <input type="number" id="calc-ntd" class="form-control" style="flex: 1; padding: 10px; font-size: 16px;" value="${(product.pricing?.bulk?.price || 170) * 266}" onchange="app.convertCurrency('NTD')">
+                <!-- 匯率工具區域 -->
+                <div class="exchange-section">
+                    <!-- 左側：計算機 -->
+                    <div class="proc-card" style="box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                        <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee;">
+                            <span style="font-weight: 600; color: #2196F3;">匯率轉換計算機</span>
+                        </div>
+                        <div class="calc-card-body">
+                            <div class="calc-inputs" id="proc-calc-inputs">
+                                <div class="calc-input-group">
+                                    <span class="calc-input-label">NTD</span>
+                                    <input type="number" id="calc-ntd" class="calc-field" value="${Math.round((product.pricing?.bulk?.price || 100) * 4.5 * 100) / 100}" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span style="width: 50px; font-weight: 600;">CNY</span>
-                                    <input type="number" id="calc-cny" class="form-control" style="flex: 1; padding: 10px; font-size: 16px;" onchange="app.convertCurrency('CNY')">
+                                <div class="calc-input-group">
+                                    <span class="calc-input-label">CNY</span>
+                                    <input type="number" id="calc-cny" class="calc-field" value="${product.pricing?.bulk?.price || 100}" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span style="width: 50px; font-weight: 600;">USD</span>
-                                    <input type="number" id="calc-usd" class="form-control" style="flex: 1; padding: 10px; font-size: 16px;" onchange="app.convertCurrency('USD')">
+                                <div class="calc-input-group">
+                                    <span class="calc-input-label">HKD</span>
+                                    <input type="number" id="calc-hkd" class="calc-field" value="" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span style="width: 50px; font-weight: 600;">HKD</span>
-                                    <input type="number" id="calc-hkd" class="form-control" style="flex: 1; padding: 10px; font-size: 16px;" onchange="app.convertCurrency('HKD')">
+                                <div class="calc-input-group">
+                                    <span class="calc-input-label">USD</span>
+                                    <input type="number" id="calc-usd" class="calc-field" value="" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
+                                </div>
+                                <div style="font-size: 10px; color: #94a3b8; line-height: 1.4; margin-top: 8px;">
+                                    台幣、人民幣、港幣、美金可擇一作為定錨幣值單位
                                 </div>
                             </div>
-                            <div id="proc-calculator-pad" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px;">
-                                ${[7, 8, 9, 'X', 4, 5, 6, '/', 1, 2, 3, '-', 0, '.', 'C', '+'].map(k => `<button class="btn" style="padding: 12px; font-size: 16px;" onclick="app.calcInput('${k}')">${k}</button>`).join('')}
+                            <div class="calc-keypad">
+                                <div class="calc-btn op" data-key="C">C</div>
+                                <div class="calc-btn op" data-key="/">/</div>
+                                <div class="calc-btn op" data-key="X">×</div>
+                                <div class="calc-btn op" data-key="back">⌫</div>
+                                <div class="calc-btn" data-key="7">7</div>
+                                <div class="calc-btn" data-key="8">8</div>
+                                <div class="calc-btn" data-key="9">9</div>
+                                <div class="calc-btn op" data-key="-">-</div>
+                                <div class="calc-btn" data-key="4">4</div>
+                                <div class="calc-btn" data-key="5">5</div>
+                                <div class="calc-btn" data-key="6">6</div>
+                                <div class="calc-btn op" data-key="+">+</div>
+                                <div class="calc-btn" data-key="1">1</div>
+                                <div class="calc-btn" data-key="2">2</div>
+                                <div class="calc-btn" data-key="3">3</div>
+                                <div class="calc-btn equal" data-key="=">=</div>
+                                <div class="calc-btn op" data-key="%">%</div>
+                                <div class="calc-btn" data-key="0">0</div>
+                                <div class="calc-btn" data-key=".">.</div>
                             </div>
                         </div>
-                        <!-- 即時匯率顯示 -->
-                        <div>
-                            <h4 style="font-size: 14px; margin-bottom: 12px;">即時匯率顯示</h4>
-                            <div id="proc-exchange-rates" style="font-size: 12px; overflow-y: auto; max-height: 280px;">
-                                <table style="width: 100%; border-collapse: collapse;">
-                                    <thead style="background: #f5f5f5;">
-                                        <tr><th style="padding: 6px; text-align: left;">幣別</th><th>本行買入</th><th>本行賣出</th></tr>
-                                    </thead>
-                                    <tbody id="proc-rates-body">
-                                        <tr><td colspan="3" style="padding: 20px; text-align: center; color: #999;">載入中...</td></tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p style="font-size: 10px; color: #999; margin-top: 8px;">資料來源：台灣銀行</p>
+                    </div>
+
+                    <!-- 右側：即時匯率 -->
+                    <div class="proc-card" style="box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                        <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee;">
+                            <span style="font-weight: 600; color: #2196F3;">即時匯率顯示</span>
+                        </div>
+                        <div style="padding: 0;">
+                            <table class="rate-table">
+                                <thead>
+                                    <tr>
+                                        <th>幣別</th>
+                                        <th style="text-align: right;">本行買入</th>
+                                        <th style="text-align: right;">本行賣出</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="proc-rates-body">
+                                    <tr>
+                                        <td colspan="3" style="text-align: center; padding: 40px; color: #94a3b8;">
+                                            <i class="fas fa-spinner fa-spin" style="margin-bottom: 8px;"></i><br>
+                                            正在獲取台銀數據...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <div id="proc-rate-update-time" class="rate-update-time"></div>
                         </div>
                     </div>
                 </div>
             `;
 
-            // Initialize custom area preview
+            // Initialize interactions
             this.updateCustomAreaPreview();
             this.initCustomRectInteraction();
-            // Fetch exchange rates
-            this.fetchExchangeRates();
+            this.initExchangeTool();
 
         } catch (e) {
             this.view.innerHTML = `<div class="card"><div class="card-body"><p>載入失敗: ${e.message}</p></div></div>`;
@@ -4742,88 +4774,130 @@ const app = {
         }
     },
 
-    // Fetch Taiwan Bank exchange rates
-    async fetchExchangeRates() {
-        // Use sample data (real API would require CORS proxy)
-        const sampleRates = [
-            { currency: '美金 (USD)', buy: '27.285', sell: '27.955' },
-            { currency: '港幣 (HKD)', buy: '3.394', sell: '3.598' },
-            { currency: '英鎊 (GBP)', buy: '35.56', sell: '37.48' },
-            { currency: '澳幣 (AUD)', buy: '19.45', sell: '20.23' },
-            { currency: '加拿大幣 (CAD)', buy: '21.38', sell: '22.29' },
-            { currency: '新加坡幣 (SGD)', buy: '19.75', sell: '20.66' },
-            { currency: '瑞士法郎 (CHF)', buy: '29.24', sell: '30.44' },
-            { currency: '日圓 (JPY)', buy: '0.2341', sell: '0.2469' },
-            { currency: '南非幣 (ZAR)', buy: '-', sell: '-' },
-            { currency: '瑞典乖 (SEK)', buy: '2.68', sell: '3.2' },
-            { currency: '紐元 (NZD)', buy: '18.38', sell: '19.23' },
-            { currency: '泰銖 (THB)', buy: '0.7014', sell: '0.8914' },
-            { currency: '菲乖比乖 (PHP)', buy: '0.4775', sell: '0.6105' },
-            { currency: '印尼乖 (IDR)', buy: '0.00158', sell: '0.00228' },
-            { currency: '歐元 (EUR)', buy: '30.56', sell: '31.9' },
-            { currency: '韓元 (KRW)', buy: '0.02186', sell: '0.02576' },
-            { currency: '人民幣 (CNY)', buy: '4.351', sell: '4.526' },
-        ];
+    // Exchange Tool Logic
+    async initExchangeTool() {
+        this.sourceField = document.getElementById('calc-cny');
+        this.exchangeRatesData = null;
 
+        await this.syncBOTRates();
+        this.initKeypadListeners();
+
+        // Initial sync
+        if (this.sourceField) this.syncCalculations(this.sourceField);
+
+        // Auto-refresh rates every 5 mins
+        setInterval(() => this.syncBOTRates(), 5 * 60 * 1000);
+    },
+
+    async syncBOTRates() {
+        try {
+            const res = await fetch('/api/exchange-rates');
+            const data = await res.json();
+            this.exchangeRatesData = data.rates;
+
+            this.renderRatesTable(data.rates);
+            const timeEl = document.getElementById('proc-rate-update-time');
+            if (timeEl) timeEl.textContent = `最後更新：${new Date(data.lastUpdate).toLocaleString()}`;
+        } catch (e) {
+            console.error('Failed to sync rates:', e);
+        }
+    },
+
+    renderRatesTable(rates) {
         const tbody = document.getElementById('proc-rates-body');
-        if (tbody) {
-            tbody.innerHTML = sampleRates.map(r => `
-                <tr style="border-bottom: 1px solid #eee;">
-                    <td style="padding: 6px;">${r.currency}</td>
-                    <td style="padding: 6px; text-align: right;">${r.buy}</td>
-                    <td style="padding: 6px; text-align: right;">${r.sell}</td>
+        if (!tbody) return;
+
+        const currencies = ['美金 (USD)', '人民幣 (CNY)', '港幣 (HKD)', '歐元 (EUR)', '日圓 (JPY)'];
+        tbody.innerHTML = rates
+            .filter(r => currencies.some(c => r.currency.includes(c.split(' ')[0])))
+            .map(r => `
+                <tr>
+                    <td>${r.currency}</td>
+                    <td style="text-align: right; font-weight: 500;">${r.buy.toFixed(4)}</td>
+                    <td style="text-align: right; font-weight: 500;">${r.sell.toFixed(4)}</td>
                 </tr>
             `).join('');
-        }
+    },
 
-        // Store rates for calculation
-        this.exchangeRates = {
-            USD: 27.955,
-            HKD: 3.598,
-            CNY: 4.526,
-            EUR: 31.9
+    setSourceField(el) {
+        this.sourceField = el;
+    },
+
+    syncCalculations(source) {
+        if (!this.exchangeRatesData || !source) return;
+
+        const val = parseFloat(source.value) || 0;
+        const rates = {};
+        this.exchangeRatesData.forEach(r => {
+            if (r.currency.includes('美金')) rates.USD = r.sell;
+            if (r.currency.includes('人民幣')) rates.CNY = r.sell;
+            if (r.currency.includes('港幣')) rates.HKD = r.sell;
+        });
+
+        // Mapping relative to NTD
+        const toNTD = {
+            'calc-ntd': 1,
+            'calc-cny': rates.CNY || 4.5,
+            'calc-usd': rates.USD || 32,
+            'calc-hkd': rates.HKD || 4.1
         };
 
-        // Initialize currency calculations
-        this.convertCurrency('NTD');
+        const ntdValue = val * toNTD[source.id];
+
+        const fields = ['calc-ntd', 'calc-cny', 'calc-usd', 'calc-hkd'];
+        fields.forEach(f => {
+            const el = document.getElementById(f);
+            if (!el) return;
+
+            if (el !== source) {
+                const converted = ntdValue / toNTD[f];
+                el.value = converted === 0 ? '' : (Math.round(converted * 100) / 100).toFixed(2);
+                el.classList.add('calculated');
+            } else {
+                el.classList.remove('calculated');
+            }
+        });
     },
 
-    // Currency converter
-    convertCurrency(from) {
-        const ntdInput = document.getElementById('calc-ntd');
-        const cnyInput = document.getElementById('calc-cny');
-        const usdInput = document.getElementById('calc-usd');
-        const hkdInput = document.getElementById('calc-hkd');
+    initKeypadListeners() {
+        const btns = document.querySelectorAll('.calc-btn');
+        btns.forEach(btn => {
+            btn.onclick = () => {
+                const key = btn.dataset.key;
 
-        if (!this.exchangeRates) return;
+                // Visual feedback
+                btn.classList.add('active');
+                setTimeout(() => btn.classList.remove('active'), 120);
 
-        let ntdAmount;
-        switch (from) {
-            case 'NTD': ntdAmount = parseFloat(ntdInput?.value) || 0; break;
-            case 'CNY': ntdAmount = (parseFloat(cnyInput?.value) || 0) * this.exchangeRates.CNY; break;
-            case 'USD': ntdAmount = (parseFloat(usdInput?.value) || 0) * this.exchangeRates.USD; break;
-            case 'HKD': ntdAmount = (parseFloat(hkdInput?.value) || 0) * this.exchangeRates.HKD; break;
-        }
-
-        if (from !== 'NTD' && ntdInput) ntdInput.value = ntdAmount.toFixed(2);
-        if (from !== 'CNY' && cnyInput) cnyInput.value = (ntdAmount / this.exchangeRates.CNY).toFixed(2);
-        if (from !== 'USD' && usdInput) usdInput.value = (ntdAmount / this.exchangeRates.USD).toFixed(2);
-        if (from !== 'HKD' && hkdInput) hkdInput.value = (ntdAmount / this.exchangeRates.HKD).toFixed(2);
+                this.handleCalcKey(key);
+            };
+        });
     },
 
-    // Calculator input handler
-    calcInput(key) {
-        const ntdInput = document.getElementById('calc-ntd');
-        if (!ntdInput) return;
+    handleCalcKey(key) {
+        if (!this.sourceField) return;
 
         if (key === 'C') {
-            ntdInput.value = '';
-        } else if (key === 'X' || key === '/' || key === '-' || key === '+') {
-            // Simple operation (just store, not implement full calc for now)
+            this.sourceField.value = '';
+        } else if (key === 'back') {
+            this.sourceField.value = this.sourceField.value.slice(0, -1);
+        } else if (key === '=') {
+            try {
+                // Replace characters for eval
+                let expr = this.sourceField.value.replace(/×/g, '*');
+                this.sourceField.value = eval(expr) || '';
+            } catch (e) {
+                this.showToast('計算錯誤', 'error');
+            }
+        } else if (key === 'X') {
+            this.sourceField.value += '×';
+        } else if (key === '%') {
+            this.sourceField.value = (parseFloat(this.sourceField.value) / 100).toString();
         } else {
-            ntdInput.value = (ntdInput.value || '') + key;
+            this.sourceField.value += key;
         }
-        this.convertCurrency('NTD');
+
+        this.syncCalculations(this.sourceField);
     },
 
     addProcurementTierRow() {

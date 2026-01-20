@@ -2141,6 +2141,61 @@ function insertProcurementChildren(productId, children) {
     }
 }
 
+// Exchange rate cache
+let exchangeRateCache = {
+    lastUpdate: 0,
+    rates: []
+};
+
+// Fetch exchange rates from Bank of Taiwan (CSV)
+async function fetchBOTRates() {
+    try {
+        const fetch = (await import('node-fetch')).default;
+        const response = await fetch('https://rate.bot.com.tw/xrt/flcsv/0/day');
+        const csvText = await response.text();
+        const lines = csvText.split('\n');
+
+        const rates = [];
+        // Skip header
+        for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(',');
+            if (cols.length < 13) continue;
+
+            // Col 0: Currency Name, Col 2: Unit, Col 12: Cash Buy, Col 13: Cash Sell
+            const currencyName = cols[0].trim();
+            const buy = parseFloat(cols[2]) || 0; // Spot Buy
+            const sell = parseFloat(cols[12]) || 0; // Spot Sell
+
+            rates.push({
+                currency: currencyName,
+                buy: buy,
+                sell: sell
+            });
+        }
+
+        exchangeRateCache = {
+            lastUpdate: Date.now(),
+            rates: rates
+        };
+        console.log('Exchange rates updated from BOT');
+        return rates;
+    } catch (err) {
+        console.error('Error fetching BOT rates:', err);
+        return exchangeRateCache.rates;
+    }
+}
+
+app.get('/api/exchange-rates', async (req, res) => {
+    // If cache is older than 5 minutes, refresh
+    if (Date.now() - exchangeRateCache.lastUpdate > 5 * 60 * 1000) {
+        await fetchBOTRates();
+    }
+    res.json(exchangeRateCache);
+});
+
+// Initial fetch
+fetchBOTRates();
+
 // Update procurement product (PATCH)
 app.patch('/api/procurement-products/:id', (req, res) => {
     const { id } = req.params;
