@@ -1831,92 +1831,7 @@ app.put('/api/logistics-orders/:id', (req, res) => {
 // Exchange Rates API (台灣銀行即時匯率)
 // =====================
 
-let cachedRates = null;
-let cacheTimestamp = 0;
-const CACHE_DURATION = 10 * 60 * 1000; // 10 minutes
-
-app.get('/api/exchange-rates', async (req, res) => {
-    // Return cached data if still valid
-    if (cachedRates && Date.now() - cacheTimestamp < CACHE_DURATION) {
-        return res.json({ success: true, rates: cachedRates, cached: true });
-    }
-
-    try {
-        const https = require('https');
-
-        // Taiwan Bank CSV endpoint
-        const url = 'https://rate.bot.com.tw/xrt/flcsv/0/day';
-
-        https.get(url, (response) => {
-            let data = '';
-
-            response.on('data', (chunk) => {
-                data += chunk;
-            });
-
-            response.on('end', () => {
-                try {
-                    // Split CSV into lines
-                    const lines = data.split('\n').filter(line => line.trim());
-
-                    // Skip header row
-                    const rates = [];
-                    for (let i = 1; i < lines.length; i++) {
-                        const parts = lines[i].split(',').map(part => part.trim().replace(/"/g, ''));
-
-                        if (parts.length >= 13) {
-                            // Taiwan Bank CSV format:
-                            // 0: 幣別, 1: 幣別英文, 12: 本行現金買入, 13: 本行現金賣出
-                            const currency = parts[0]; // Chinese name
-                            const code = parts[1]; // English code
-                            const buyRate = parts[12] || '-'; // Cash buy rate
-                            const sellRate = parts[13] || '-'; // Cash sell rate
-
-                            if (currency && code) {
-                                rates.push({
-                                    currency: `${currency} (${code})`,
-                                    code: code,
-                                    buy: buyRate,
-                                    sell: sellRate
-                                });
-                            }
-                        }
-                    }
-
-                    // Update cache
-                    cachedRates = rates;
-                    cacheTimestamp = Date.now();
-
-                    res.json({ success: true, rates: rates, cached: false });
-
-                } catch (parseErr) {
-                    console.error('Parse error:', parseErr);
-                    // Return cached data if available
-                    if (cachedRates) {
-                        return res.json({ success: true, rates: cachedRates, cached: true, error: 'Using cached data' });
-                    }
-                    res.status(500).json({ error: '解析匯率資料失敗' });
-                }
-            });
-
-        }).on('error', (err) => {
-            console.error('Request error:', err);
-            // Return cached data if available
-            if (cachedRates) {
-                return res.json({ success: true, rates: cachedRates, cached: true, error: 'Using cached data' });
-            }
-            res.status(500).json({ error: '無法取得匯率資料' });
-        });
-
-    } catch (err) {
-        console.error('Exchange rate API error:', err);
-        // Return cached data if available
-        if (cachedRates) {
-            return res.json({ success: true, rates: cachedRates, cached: true, error: 'Using cached data' });
-        }
-        res.status(500).json({ error: err.message });
-    }
-});
+// (Duplicate exchange rate logic removed for unification)
 
 // =====================
 // Procurement Products API (採購商品資料庫)
@@ -2151,33 +2066,42 @@ let exchangeRateCache = {
 async function fetchBOTRates() {
     try {
         const fetch = (await import('node-fetch')).default;
+        const iconv = require('iconv-lite');
         const response = await fetch('https://rate.bot.com.tw/xrt/flcsv/0/day');
-        const csvText = await response.text();
-        const lines = csvText.split('\n');
+        const buffer = await response.arrayBuffer();
+
+        // BOT CSV is encoded in Big5
+        const csvText = iconv.decode(Buffer.from(buffer), 'big5');
 
         const rates = [];
-        // Skip header
+        const cleanText = csvText.replace(/^\uFEFF/, '').trim();
+        const lines = cleanText.split(/\r?\n/);
+
         for (let i = 1; i < lines.length; i++) {
             const cols = lines[i].split(',');
-            if (cols.length < 13) continue;
+            if (cols.length < 14) continue;
 
-            // Col 0: Currency Name, Col 2: Unit, Col 12: Cash Buy, Col 13: Cash Sell
+            // Index 0: Currency (USD, CNY...)
+            // Index 3: Spot Buy
+            // Index 13: Spot Sell
             const currencyName = cols[0].trim();
-            const buy = parseFloat(cols[2]) || 0; // Spot Buy
-            const sell = parseFloat(cols[12]) || 0; // Spot Sell
+            const buy = parseFloat(cols[3]);
+            const sell = parseFloat(cols[13]);
 
-            rates.push({
-                currency: currencyName,
-                buy: buy,
-                sell: sell
-            });
+            if (!isNaN(buy) && !isNaN(sell)) {
+                rates.push({
+                    currency: currencyName,
+                    buy: buy,
+                    sell: sell
+                });
+            }
         }
 
         exchangeRateCache = {
             lastUpdate: Date.now(),
             rates: rates
         };
-        console.log('Exchange rates updated from BOT');
+        console.log(`Exchange rates successfully updated: ${rates.length} items.`);
         return rates;
     } catch (err) {
         console.error('Error fetching BOT rates:', err);

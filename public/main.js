@@ -4350,11 +4350,12 @@ const app = {
                 <!-- 匯率工具區域 -->
                 <div class="exchange-section">
                     <!-- 左側：計算機 -->
-                    <div class="proc-card" style="box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-                        <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee;">
+                    <div class="proc-card" style="box-shadow: 0 1px 3px rgba(0,0,0,0.1); background: #fff;">
+                        <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee; background: #fff; cursor: pointer; display: flex; justify-content: space-between; align-items: center;" onclick="this.parentElement.classList.toggle('collapsed')">
                             <span style="font-weight: 600; color: #2196F3;">匯率轉換計算機</span>
+                            <i class="fas fa-chevron-down"></i>
                         </div>
-                        <div class="calc-card-body">
+                        <div class="proc-card-body calc-card-body" style="background: #fff; padding: 20px;">
                             <div class="calc-inputs" id="proc-calc-inputs">
                                 <div class="calc-input-group">
                                     <span class="calc-input-label">NTD</span>
@@ -4372,8 +4373,10 @@ const app = {
                                     <span class="calc-input-label">USD</span>
                                     <input type="number" id="calc-usd" class="calc-field" value="" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
                                 </div>
-                                <div style="font-size: 10px; color: #94a3b8; line-height: 1.4; margin-top: 8px;">
-                                    台幣、人民幣、港幣、美金可擇一作為定錨幣值單位
+                                <!-- 計算機顯示欄位 (取代原文字) -->
+                                <div class="calc-input-group" style="margin-top: 10px; border-color: #d95f2e; background: #fffcfb;">
+                                    <span class="calc-input-label" style="color: #d95f2e;">CALC</span>
+                                    <input type="text" id="calc-expression-display" class="calc-field" placeholder="0" style="color: #d95f2e;" readonly>
                                 </div>
                             </div>
                             <div class="calc-keypad">
@@ -4401,11 +4404,12 @@ const app = {
                     </div>
 
                     <!-- 右側：即時匯率 -->
-                    <div class="proc-card" style="box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-                        <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee;">
+                    <div class="proc-card" style="box-shadow: 0 1px 3px rgba(0,0,0,0.1); background: #fff;">
+                        <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee; background: #fff; cursor: pointer; display: flex; justify-content: space-between; align-items: center;" onclick="this.parentElement.classList.toggle('collapsed')">
                             <span style="font-weight: 600; color: #2196F3;">即時匯率顯示</span>
+                            <i class="fas fa-chevron-down"></i>
                         </div>
-                        <div style="padding: 0;">
+                        <div class="proc-card-body" style="padding: 0; background: #fff;">
                             <table class="rate-table">
                                 <thead>
                                     <tr>
@@ -4793,11 +4797,23 @@ const app = {
         try {
             const res = await fetch('/api/exchange-rates');
             const data = await res.json();
-            this.exchangeRatesData = data.rates;
 
-            this.renderRatesTable(data.rates);
+            // Handle both structure formats (new: {lastUpdate, rates} vs old: {success, rates})
+            const rates = data.rates || [];
+            const timestamp = data.lastUpdate || data.timestamp || Date.now();
+
+            this.exchangeRatesData = rates;
+            this.renderRatesTable(rates);
+
             const timeEl = document.getElementById('proc-rate-update-time');
-            if (timeEl) timeEl.textContent = `最後更新：${new Date(data.lastUpdate).toLocaleString()}`;
+            if (timeEl && timestamp) {
+                const date = new Date(timestamp);
+                if (!isNaN(date.getTime())) {
+                    timeEl.textContent = `最後更新：${date.toLocaleString()}`;
+                } else {
+                    timeEl.textContent = `最後更新：(更新中)`;
+                }
+            }
         } catch (e) {
             console.error('Failed to sync rates:', e);
         }
@@ -4807,16 +4823,34 @@ const app = {
         const tbody = document.getElementById('proc-rates-body');
         if (!tbody) return;
 
-        const currencies = ['美金 (USD)', '人民幣 (CNY)', '港幣 (HKD)', '歐元 (EUR)', '日圓 (JPY)'];
-        tbody.innerHTML = rates
-            .filter(r => currencies.some(c => r.currency.includes(c.split(' ')[0])))
-            .map(r => `
+        // Match BOT currency names more reliably
+        const currencyMap = [
+            { keywords: ['美金', 'USD'], label: '美金 (USD)' },
+            { keywords: ['人民幣', 'CNY'], label: '人民幣 (CNY)' },
+            { keywords: ['港幣', 'HKD'], label: '港幣 (HKD)' },
+            { keywords: ['歐元', 'EUR'], label: '歐元 (EUR)' },
+            { keywords: ['日圓', 'JPY'], label: '日圓 (JPY)' }
+        ];
+
+        tbody.innerHTML = currencyMap.map(c => {
+            const rate = rates.find(r => {
+                const rName = (r.currency || '').toUpperCase();
+                return c.keywords.some(kw => rName.includes(kw.toUpperCase()));
+            });
+
+            if (!rate) return `<tr><td>${c.label}</td><td colspan="2" style="text-align:center;color:#ccc">-</td></tr>`;
+
+            const buyVal = (typeof rate.buy === 'number') ? rate.buy.toFixed(4) : (parseFloat(rate.buy) || 0).toFixed(4);
+            const sellVal = (typeof rate.sell === 'number') ? rate.sell.toFixed(4) : (parseFloat(rate.sell) || 0).toFixed(4);
+
+            return `
                 <tr>
-                    <td>${r.currency}</td>
-                    <td style="text-align: right; font-weight: 500;">${r.buy.toFixed(4)}</td>
-                    <td style="text-align: right; font-weight: 500;">${r.sell.toFixed(4)}</td>
+                    <td>${c.label}</td>
+                    <td style="text-align: right; font-weight: 500;">${buyVal}</td>
+                    <td style="text-align: right; font-weight: 500;">${sellVal}</td>
                 </tr>
-            `).join('');
+            `;
+        }).join('');
     },
 
     setSourceField(el) {
@@ -4875,29 +4909,45 @@ const app = {
     },
 
     handleCalcKey(key) {
-        if (!this.sourceField) return;
+        const display = document.getElementById('calc-expression-display');
+        if (!display) return;
 
         if (key === 'C') {
-            this.sourceField.value = '';
+            display.value = '';
         } else if (key === 'back') {
-            this.sourceField.value = this.sourceField.value.slice(0, -1);
+            display.value = display.value.slice(0, -1);
         } else if (key === '=') {
             try {
-                // Replace characters for eval
-                let expr = this.sourceField.value.replace(/×/g, '*');
-                this.sourceField.value = eval(expr) || '';
+                // Ensure double dot is not evaluated incorrectly
+                let expr = display.value.replace(/×/g, '*');
+                if (!expr.trim()) return;
+
+                const result = eval(expr);
+                display.value = result.toString();
+
+                // Apply result to current source field only on "="
+                if (this.sourceField) {
+                    this.sourceField.value = display.value;
+                    this.syncCalculations(this.sourceField);
+                }
             } catch (e) {
                 this.showToast('計算錯誤', 'error');
             }
         } else if (key === 'X') {
-            this.sourceField.value += '×';
+            display.value += '×';
         } else if (key === '%') {
-            this.sourceField.value = (parseFloat(this.sourceField.value) / 100).toString();
+            try {
+                let expr = display.value.replace(/×/g, '*');
+                if (!expr.trim()) return;
+                let current = eval(expr) || 0;
+                display.value = (current / 100).toString();
+            } catch (e) {
+                display.value = '0';
+            }
         } else {
-            this.sourceField.value += key;
+            // Numbers, dot, operators
+            display.value += key;
         }
-
-        this.syncCalculations(this.sourceField);
     },
 
     addProcurementTierRow() {
