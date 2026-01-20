@@ -4016,6 +4016,24 @@ const app = {
                         <label>商品名稱 <span style="color: red;">*</span></label>
                         <input type="text" id="proc-new-name" class="form-control" placeholder="例如：環保帆布袋">
                     </div>
+                    
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label>列表商品縮圖</label>
+                        <div style="display: flex; gap: 12px; align-items: start;">
+                            <div id="proc-create-thumbnail-preview-container" style="width: 80px; height: 80px; border: 1px dashed #ddd; border-radius: 6px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #f9f9f9; cursor: pointer; flex-shrink: 0;" onclick="document.getElementById('proc-create-thumbnail-input').click()">
+                                <img id="proc-create-thumbnail-preview" src="" style="max-width: 100%; max-height: 100%; display: none;">
+                                <div id="proc-create-thumbnail-placeholder" style="color: #999; font-size: 20px;"><i class="fas fa-image"></i></div>
+                            </div>
+                            <div style="flex: 1;">
+                                <input type="text" id="proc-new-image-url" class="form-control" placeholder="貼上圖片網址" style="margin-bottom: 8px;" onchange="app.handleCreateImageUrlChange(this.value)">
+                                <button class="btn btn-sm" style="width: 100%; height: 32px;" onclick="document.getElementById('proc-create-thumbnail-input').click()">
+                                    <i class="fas fa-upload"></i> 上傳圖片
+                                </button>
+                                <input type="file" id="proc-create-thumbnail-input" accept="image/*" style="display: none;" onchange="app.handleCreateThumbnailUpload(event)">
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                         <div class="form-group">
                             <label>規格材質</label>
@@ -4040,6 +4058,7 @@ const app = {
         const name = document.getElementById('proc-new-name').value.trim();
         const max_order_qty = parseInt(document.getElementById('proc-new-max-qty').value) || null;
         const material = document.getElementById('proc-new-material').value.trim();
+        const image_url = document.getElementById('proc-new-image-url').value.trim();
 
         if (!name) {
             this.showToast('商品名稱為必填', 'error');
@@ -4050,7 +4069,7 @@ const app = {
             const res = await fetch('/api/procurement-products', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, max_order_qty, spec: { material } })
+                body: JSON.stringify({ name, max_order_qty, image_url, spec: { material } })
             });
             const result = await res.json();
             if (result.success) {
@@ -4658,44 +4677,7 @@ const app = {
     },
 
     // Handle image URL change
-    handleImageUrlChange(url) {
-        const preview = document.getElementById('proc-thumbnail-preview');
-        if (preview && url) {
-            preview.src = url;
-            preview.style.display = 'block';
-        }
-    },
-
-    // Handle Thumbnail Upload and Sync
-    handleThumbnailUpload(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const dataUrl = e.target.result;
-            // Update Basic Info Preview
-            const preview = document.getElementById('proc-thumbnail-preview');
-            if (preview) {
-                preview.src = dataUrl;
-                preview.style.display = 'block';
-                if (preview.nextElementSibling) preview.nextElementSibling.style.display = 'none';
-            }
-            // Update Custom Info Preview
-            const outlineImg = document.getElementById('proc-outline-img');
-            if (outlineImg) {
-                outlineImg.src = dataUrl;
-                outlineImg.style.display = 'block';
-                outlineImg.style.opacity = '0.3'; // Reset opacity for custom area
-            }
-            // Update URL Input
-            const urlInput = document.getElementById('proc-edit-image-url');
-            if (urlInput) urlInput.value = dataUrl;
-        };
-        reader.readAsDataURL(file);
-    },
-
-    // Handle Image URL Change and Sync
+    // Handle Image URL Change and Sync (for Edit page)
     handleImageUrlChange(url) {
         // Update Basic Info Preview
         const preview = document.getElementById('proc-thumbnail-preview');
@@ -4709,6 +4691,38 @@ const app = {
         if (outlineImg) {
             outlineImg.src = url || '';
             outlineImg.style.display = url ? 'block' : 'none';
+        }
+    },
+
+    // Handle Thumbnail Upload (for Create modal)
+    handleCreateThumbnailUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const dataUrl = e.target.result;
+            app.handleCreateImageUrlChange(dataUrl);
+            const urlInput = document.getElementById('proc-new-image-url');
+            if (urlInput) urlInput.value = dataUrl;
+        };
+        reader.readAsDataURL(file);
+    },
+
+    // Handle Image URL Change (for Create modal)
+    handleCreateImageUrlChange(url) {
+        const preview = document.getElementById('proc-create-thumbnail-preview');
+        const placeholder = document.getElementById('proc-create-thumbnail-placeholder');
+        if (preview && placeholder) {
+            if (url) {
+                preview.src = url;
+                preview.style.display = 'block';
+                placeholder.style.display = 'none';
+            } else {
+                preview.src = '';
+                preview.style.display = 'none';
+                placeholder.style.display = 'block';
+            }
         }
     },
 

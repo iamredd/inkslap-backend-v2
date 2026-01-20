@@ -1971,7 +1971,7 @@ app.get('/api/procurement-products/:id', (req, res) => {
 
 // Create procurement product
 app.post('/api/procurement-products', (req, res) => {
-    const { name, series, status, spec, custom, max_order_qty, images, colors, techniques, pricing_blocks, mass_tiers } = req.body;
+    const { name, series, status, spec, custom, max_order_qty, image_url, images, colors, techniques, pricing_blocks, mass_tiers } = req.body;
 
     if (!name) {
         return res.status(400).json({ error: 'name 為必填' });
@@ -1990,10 +1990,10 @@ app.post('/api/procurement-products', (req, res) => {
     const defaultArea = customObj.default_area || {};
 
     db.run(
-        `INSERT INTO procurement_products (id, code, name, series, status, spec_material, spec_size, spec_weight, spec_packaging, spec_raw_text,
+        `INSERT INTO procurement_products (id, code, name, series, status, image_url, spec_material, spec_size, spec_weight, spec_packaging, spec_raw_text,
             custom_positions_note, custom_position_default_w_cm, custom_position_default_h_cm, custom_area_rule, custom_color_rule, max_order_qty)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, autoCode, name, series || null, status || 'draft', specObj.material, specObj.size, specObj.weight, specObj.packaging, specObj.raw_text,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, autoCode, name, series || null, status || 'draft', image_url || null, specObj.material, specObj.size, specObj.weight, specObj.packaging, specObj.raw_text,
             customObj.positions_note, defaultArea.w_cm, defaultArea.h_cm, customObj.area_rule, customObj.color_rule, max_order_qty],
         function (err) {
             if (err) {
