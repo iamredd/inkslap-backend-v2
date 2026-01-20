@@ -4708,17 +4708,24 @@ const app = {
                 const reader = new FileReader();
                 reader.onloadend = () => {
                     const dataUrl = reader.result;
-                    // Update all previews and the input field
+                    // Update main customization preview
                     img.src = dataUrl;
                     img.style.opacity = '1';
+
+                    // Update basic info thumbnail preview
                     const preview = document.getElementById('proc-thumbnail-preview');
                     if (preview) {
                         preview.src = dataUrl;
                         preview.style.display = 'block';
                         if (preview.nextElementSibling) preview.nextElementSibling.style.display = 'none';
                     }
+
+                    // Update the hidden/text input that is used for saving
                     const urlInput = document.getElementById('proc-edit-image-url');
-                    if (urlInput) urlInput.value = dataUrl;
+                    if (urlInput) {
+                        urlInput.value = dataUrl;
+                        // Trigger any linked updates if necessary
+                    }
 
                     this.showToast('去背完成', 'success');
                 };
@@ -4848,6 +4855,7 @@ const app = {
             },
             custom: {
                 positions_note: document.getElementById('proc-edit-positions-note')?.value,
+                outline_image: document.getElementById('proc-edit-image-url')?.value, // Sync same image
                 default_area: {
                     w_cm: parseFloat(document.getElementById('proc-edit-default-w')?.value) || null,
                     h_cm: parseFloat(document.getElementById('proc-edit-default-h')?.value) || null,

@@ -418,11 +418,15 @@ body {
     font-weight: 600;
     border: 1px solid #e2e8f0;
     border-radius: 6px;
-    background: #f8f9fa;
+    background: #F2F9FF;
     text-align: center;
     transition: all 0.2s ease;
     width: 100%;
     min-width: 0;
+}
+
+.price-cell input:hover {
+    border-color: #2196F3;
 }
 
 .price-cell label {
@@ -446,6 +450,30 @@ body {
     background: #f5f5f5;
     color: #999;
     cursor: not-allowed;
+}
+
+/* Tier rows procurement styles */
+.proc-tier-price,
+.proc-tier-min:not([readonly]),
+.proc-tier-max,
+.proc-tier-days:not([readonly]) {
+    background: #F5FAFF !important;
+}
+
+.proc-tier-price:hover,
+.proc-tier-min:not([readonly]):hover,
+.proc-tier-max:hover,
+.proc-tier-days:not([readonly]):hover {
+    border-color: #2196F3;
+}
+
+.proc-tier-price:focus,
+.proc-tier-min:not([readonly]):focus,
+.proc-tier-max:focus,
+.proc-tier-days:not([readonly]):focus {
+    background: #ffffff !important;
+    border-color: #2196F3;
+    outline: none;
 }
 
 
