@@ -1725,9 +1725,9 @@ input:checked+.slider:before {
     transition: all 0.2s;
 }
 
-.calc-input-group:focus-within {
+.calc-input-group.active {
     border-color: #2196F3;
-    background: #fff;
+    background: #fff !important;
     box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.1);
 }
 
@@ -1756,7 +1756,13 @@ input:checked+.slider:before {
 
 /* Calculated value color */
 .calc-field.calculated {
-    color: #d95f2e;
+    color: #475569;
+}
+.calc-input-group:has(.calculated) {
+    background: #f1f5f9;
+}
+.calc-field:not(.calculated) {
+    color: #1e293b;
 }
 
 .calc-keypad {

@@ -596,6 +596,8 @@ db.serialize(() => {
 
     db.run(`ALTER TABLE procurement_products ADD COLUMN custom_position_default_x_px INTEGER DEFAULT 0`, (err) => { });
     db.run(`ALTER TABLE procurement_products ADD COLUMN custom_position_default_y_px INTEGER DEFAULT 0`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN intro TEXT`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN description TEXT`, (err) => { });
 
     // Procurement product images
     db.run(`CREATE TABLE IF NOT EXISTS procurement_product_images (

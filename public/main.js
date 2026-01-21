@@ -2,6 +2,24 @@ const app = {
     view: document.getElementById('main-view'),
     currentRoute: 'products',
     currentProduct: null,
+    measurementState: {
+        mode: 'reference',
+        rects: [],
+        currentRect: null,
+        ppmX: null,
+        ppmY: null,
+        refWidth: 5.5,
+        refHeight: 8.0,
+        scale: 1,
+        offset: { x: 0, y: 0 },
+        isPanning: false,
+        lastMousePos: { x: 0, y: 0 },
+        draggingIdx: null,
+        dragOffset: { x: 0, y: 0 },
+        canvas: null,
+        ctx: null,
+        img: null
+    },
 
     // Toast notification helper
     showToast(message, type = 'success') {
@@ -4035,14 +4053,24 @@ const app = {
                     </div>
 
                     <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                        <div class="form-group">
+                        <div class="form-group" style="margin-bottom: 16px;">
+                            <label>商品介紹 (限50字)</label>
+                            <input type="text" id="proc-new-intro" class="form-control" maxlength="50" placeholder="簡短介紹">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 16px;">
                             <label>規格材質</label>
                             <input type="text" id="proc-new-material" class="form-control" placeholder="例如：12盎司純棉">
                         </div>
-                        <div class="form-group">
-                            <label>最大訂購量</label>
-                            <input type="number" id="proc-new-max-qty" class="form-control" placeholder="例如：5000">
-                        </div>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label>商品詳細介紹 (限200字)</label>
+                        <textarea id="proc-new-description" class="form-control" maxlength="200" rows="2" style="width: 100%; border: 1px solid #ddd; border-radius: 6px; padding: 8px 12px;" placeholder="詳細商品描述..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>最大訂購量</label>
+                        <input type="number" id="proc-new-max-qty" class="form-control" placeholder="例如：5000">
                     </div>
                     <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
                         <button class="btn" onclick="document.getElementById('proc-create-modal').remove()">取消</button>
@@ -4056,6 +4084,8 @@ const app = {
 
     async submitProcurementCreate() {
         const name = document.getElementById('proc-new-name').value.trim();
+        const intro = document.getElementById('proc-new-intro').value.trim();
+        const description = document.getElementById('proc-new-description').value.trim();
         const max_order_qty = parseInt(document.getElementById('proc-new-max-qty').value) || null;
         const material = document.getElementById('proc-new-material').value.trim();
         const image_url = document.getElementById('proc-new-image-url').value.trim();
@@ -4182,21 +4212,16 @@ const app = {
                             </div>
                         </div>
                         <div>
-                            <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">採購商品連結</label>
-                            <div style="display: flex; gap: 16px; align-items: flex-start;">
-                                <div class="proc-thumbnail-upload" style="width: 100px; height: 100px; border: 2px dashed #ccc; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; background: #f9f9f9;" onclick="document.getElementById('proc-thumbnail-input').click()">
-                                    <img id="proc-thumbnail-preview" src="${thumbnailUrl}" style="max-width: 100%; max-height: 100%; display: block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
-                                    <div style="display: none; flex-direction: column; align-items: center; color: #999;">
-                                        <i class="fas fa-image" style="font-size: 24px;"></i>
-                                        <span style="font-size: 10px; margin-top: 4px;">LOGO</span>
-                                    </div>
-                                </div>
-                                <input type="file" id="proc-thumbnail-input" accept="image/*" style="display: none;" onchange="app.handleThumbnailUpload(event)">
-                                <div style="flex: 1;">
-                                    <input type="text" class="form-control" id="proc-edit-image-url" placeholder="或貼上網址" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;" value="${product.image_url || ''}" onchange="app.handleImageUrlChange(this.value)">
-                                </div>
+                            <div class="form-group" style="margin-bottom: 16px;">
+                                <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">商品介紹 (限50字)</label>
+                                <input type="text" class="form-control" id="proc-edit-intro" maxlength="50" value="${product.intro || ''}" placeholder="簡短介紹" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;">
+                            </div>
+                            <div class="form-group">
+                                <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">商品詳細介紹 (限200字)</label>
+                                <textarea class="form-control" id="proc-edit-description" maxlength="200" rows="3" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px; width: 100%; resize: vertical;">${product.description || ''}</textarea>
                             </div>
                         </div>
+                        <input type="hidden" id="proc-edit-image-url" value="${product.image_url || ''}">
                     </div>
                 </div>
 
@@ -4226,42 +4251,78 @@ const app = {
                     </div>
                 </div>
 
-                <!-- 客製資訊 -->
+                <!-- 客製資訊 (測量系統) -->
                 <div class="proc-card" style="background: #fff; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
                     <div class="proc-card-header" style="padding: 16px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="this.parentElement.classList.toggle('collapsed')">
-                        <span style="font-weight: 600; color: #2196F3;">客製資訊</span>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <i class="fas fa-ruler-combined" style="color: #2196F3;"></i>
+                            <span style="font-weight: 600; color: #2196F3;">客製位置與尺寸標註系統</span>
+                        </div>
                         <i class="fas fa-chevron-down"></i>
                     </div>
-                    <div class="proc-card-body" style="padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
-                        <div>
-                            <div class="form-group" style="margin-bottom: 16px;">
-                                <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">客製位置說明</label>
-                                <input type="text" class="form-control" id="proc-edit-positions-note" value="${product.custom?.positions_note || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;">
-                            </div>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                                <div class="form-group">
-                                    <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">寬度 (cm)</label>
-                                    <input type="number" step="0.1" class="form-control" id="proc-edit-default-w" value="${product.custom?.default_area?.w_cm || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;" oninput="app.updateCustomAreaPreview()" onchange="app.updateCustomAreaPreview()">
-                                </div>
-                                <div class="form-group">
-                                    <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">高度 (cm)</label>
-                                    <input type="number" step="0.1" class="form-control" id="proc-edit-default-h" value="${product.custom?.default_area?.h_cm || ''}" style="border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;" oninput="app.updateCustomAreaPreview()" onchange="app.updateCustomAreaPreview()">
-                                </div>
-                            </div>
-                        </div>
-                        <div>
-                            <label style="display: block; font-size: 14px; color: #666; margin-bottom: 6px;">設定客製化範圍</label>
-                            <div id="proc-custom-area-canvas" style="border: 2px dashed #ccc; border-radius: 8px; height: 200px; position: relative; background: #f9f9f9; display: flex; align-items: center; justify-content: center;">
-                                <div style="position: absolute; top: 8px; right: 8px;">
-                                    <button class="btn btn-sm" onclick="app.removeBackground()" style="background: transparent; border: 1px solid #ddd; padding: 4px 8px; font-size: 11px;">去背</button>
-                                </div>
-                                <div id="proc-outline-container" style="position: relative;">
-                                    <img id="proc-outline-img" src="${thumbnailUrl}" style="max-height: 150px; opacity: 1;" onerror="this.style.display='none'">
-                                    <div id="proc-custom-rect" style="position: absolute; border: 2px solid #2196F3; background: rgba(33,150,243,0.1); cursor: move; display: ${product.custom?.default_area?.w_cm ? 'block' : 'none'}; left: ${product.custom?.default_area?.x_px || 0}px; top: ${product.custom?.default_area?.y_px || 0}px;" data-x="${product.custom?.default_area?.x_px || 0}" data-y="${product.custom?.default_area?.y_px || 0}">
-                                        <span id="proc-rect-w-label" style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #2196F3;">${product.custom?.default_area?.w_cm || 0}cm</span>
-                                        <span id="proc-rect-h-label" style="position: absolute; right: -35px; top: 50%; transform: translateY(-50%); font-size: 11px; color: #2196F3;">${product.custom?.default_area?.h_cm || 0}cm</span>
-                                        <div id="proc-rect-resize-handle" style="position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; background: #2196F3; cursor: nwse-resize; border-radius: 50%;"></div>
+                    <div class="proc-card-body" style="padding: 24px;">
+                        <div style="display: grid; grid-template-columns: 280px 1fr; gap: 24px;">
+                            <!-- 控制面板 -->
+                            <div style="background: #f8f9fa; padding: 20px; border-radius: 12px; border: 1px solid #eee;">
+                                <div class="form-group" style="margin-bottom: 20px;">
+                                    <label style="display: block; font-size: 13px; font-weight: 600; color: #444; margin-bottom: 8px;">1. 上傳照片</label>
+                                    <button class="btn btn-sm" style="width: 100%; justify-content: center; background: #fff; border: 1px solid #ddd;" onclick="document.getElementById('measure-file-input').click()">
+                                        <i class="fas fa-upload"></i> 選擇檔案
+                                    </button>
+                                    <input type="file" id="measure-file-input" accept="image/*" style="display: none;" onchange="app.handleMeasurementFileUpload(event)">
+                                    <div id="measure-file-name" style="font-size: 11px; color: #666; margin-top: 4px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                        載入中...
                                     </div>
+                                </div>
+
+                                <div style="margin-bottom: 24px;">
+                                    <label style="display: block; font-size: 13px; font-weight: 600; color: #444; margin-bottom: 8px; display: flex; justify-content: space-between;">
+                                        <span>2. 設定基準物尺寸</span>
+                                        <i class="fas fa-info-circle" style="color: #999; cursor: help;" title="先於照片中框選基準物（如杯子），再輸入其真實寬高以建立比例。"></i>
+                                    </label>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+                                        <div>
+                                            <span style="font-size: 11px; color: #888;">寬 (cm)</span>
+                                            <input type="number" step="0.1" id="proc-ref-w" class="form-control" value="${product.custom_box_positions ? JSON.parse(product.custom_box_positions).refWidth : 5.5}" onchange="app.measurementState.refWidth = this.value; app.drawMeasurementCanvas();" style="font-size: 13px;">
+                                        </div>
+                                        <div>
+                                            <span style="font-size: 11px; color: #888;">高 (cm)</span>
+                                            <input type="number" step="0.1" id="proc-ref-h" class="form-control" value="${product.custom_box_positions ? JSON.parse(product.custom_box_positions).refHeight : 8.0}" onchange="app.measurementState.refHeight = this.value; app.drawMeasurementCanvas();" style="font-size: 13px;">
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-sm" style="width: 100%; justify-content: center; background: #e3f2fd; color: #1976d2; border: 1px solid #bbdefb;" onclick="app.applyMeasurementReference()">
+                                        <i class="fas fa-check-circle"></i> 套用比例並開始測量
+                                    </button>
+                                </div>
+
+                                <div style="margin-bottom: 24px;">
+                                    <label style="display: block; font-size: 13px; font-weight: 600; color: #444; margin-bottom: 12px;">3. 模式與工具</label>
+                                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                                        <button id="btn-mode-ref" class="btn btn-sm ${this.measurementState.mode === 'reference' ? 'btn-primary' : ''}" style="width: 100%; justify-content: flex-start;" onclick="app.setMeasurementMode('reference')">
+                                            <i class="fas fa-vector-square"></i> 設定基準物 (藍框)
+                                        </button>
+                                        <button id="btn-mode-measure" class="btn btn-sm ${this.measurementState.mode === 'measure' ? 'btn-primary' : ''}" style="width: 100%; justify-content: flex-start;" onclick="app.setMeasurementMode('measure')">
+                                            <i class="fas fa-expand"></i> 標註客製區域 (紅框)
+                                        </button>
+                                        <button class="btn btn-sm" style="width: 100%; justify-content: flex-start; color: #f44336;" onclick="app.resetMeasurementTool()">
+                                            <i class="fas fa-undo"></i> 重設所有標註
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="measure-list" style="max-height: 200px; overflow-y: auto;">
+                                    <label style="display: block; font-size: 11px; font-weight: 600; color: #999; text-transform: uppercase; margin-bottom: 8px;">已標註區域</label>
+                                    <div id="measure-items-container" style="display: flex; flex-direction: column; gap: 6px;">
+                                        <!-- Items will be injected here -->
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 畫布區域 -->
+                            <div style="position: relative; background: #222; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 500px; border: 4px solid #f8f9fa; box-shadow: inset 0 2px 10px rgba(0,0,0,0.2);">
+                                <canvas id="measure-canvas" style="max-width: 100%; max-height: 100%; cursor: crosshair;"></canvas>
+                                <div id="measure-hint" style="position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; padding: 6px 16px; border-radius: 20px; font-size: 12px; pointer-events: none;">
+                                    ${this.measurementState.mode === 'reference' ? '請拖曳框選「基準物」（如商品實體）' : '請拖曳框選「客製範圍」'}
                                 </div>
                             </div>
                         </div>
@@ -4378,19 +4439,19 @@ const app = {
                             <div class="calc-inputs" id="proc-calc-inputs">
                                 <div class="calc-input-group">
                                     <span class="calc-input-label">NTD</span>
-                                    <input type="number" id="calc-ntd" class="calc-field" value="${Math.round((product.pricing?.bulk?.price || 100) * 4.5 * 100) / 100}" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
+                                    <input type="number" id="calc-ntd" class="calc-field" value="" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
                                 </div>
                                 <div class="calc-input-group">
                                     <span class="calc-input-label">CNY</span>
-                                    <input type="number" id="calc-cny" class="calc-field" value="${product.pricing?.bulk?.price || 100}" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
+                                    <input type="number" id="calc-cny" class="calc-field calculated" value="" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
                                 </div>
                                 <div class="calc-input-group">
                                     <span class="calc-input-label">HKD</span>
-                                    <input type="number" id="calc-hkd" class="calc-field" value="" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
+                                    <input type="number" id="calc-hkd" class="calc-field calculated" value="" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
                                 </div>
                                 <div class="calc-input-group">
                                     <span class="calc-input-label">USD</span>
-                                    <input type="number" id="calc-usd" class="calc-field" value="" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
+                                    <input type="number" id="calc-usd" class="calc-field calculated" value="" onclick="app.setSourceField(this)" oninput="app.syncCalculations(this)">
                                 </div>
                                 <!-- 計算機顯示欄位 (取代原文字) -->
                                 <div class="calc-input-group" style="margin-top: 10px; border-color: #d95f2e; background: #fffcfb;">
@@ -4453,8 +4514,7 @@ const app = {
             `;
 
             // Initialize interactions
-            this.updateCustomAreaPreview();
-            this.initCustomRectInteraction();
+            this.initMeasurementTool(product.custom_box_positions);
             this.initExchangeTool();
 
         } catch (e) {
@@ -4496,105 +4556,357 @@ const app = {
         }).join('');
     },
 
-    // Update custom area preview rectangle
-    updateCustomAreaPreview() {
-        const wInput = document.getElementById('proc-edit-default-w');
-        const hInput = document.getElementById('proc-edit-default-h');
-        const rect = document.getElementById('proc-custom-rect');
-        const wLabel = document.getElementById('proc-rect-w-label');
-        const hLabel = document.getElementById('proc-rect-h-label');
+    // Measurement Tool Logic
+    initMeasurementTool(savedData) {
+        const canvas = document.getElementById('measure-canvas');
+        if (!canvas) return;
 
-        if (!rect) return;
+        this.measurementState.canvas = canvas;
+        this.measurementState.ctx = canvas.getContext('2d');
+        this.measurementState.img = new Image();
+        this.measurementState.img.crossOrigin = 'anonymous';
 
-        const w = parseFloat(wInput?.value) || 0;
-        const h = parseFloat(hInput?.value) || 0;
+        // Load saved data if exists
+        if (savedData) {
+            try {
+                const data = JSON.parse(savedData);
+                this.measurementState.ppmX = data.ppmX || null;
+                this.measurementState.ppmY = data.ppmY || null;
+                this.measurementState.rects = data.rects || [];
+                this.measurementState.refWidth = data.refWidth || 5.5;
+                this.measurementState.refHeight = data.refHeight || 8.0;
+                this.measurementState.mode = data.ppmX ? 'measure' : 'reference';
+                this.measurementState.scale = 1;
+                this.measurementState.offset = { x: 0, y: 0 };
+            } catch (e) {
+                console.error('Failed to parse saved measurement data', e);
+            }
+        }
 
-        // Show/hide rect based on values
-        if (w > 0 && h > 0) {
-            rect.style.display = 'block';
-            // Scale: 1cm = 6px for display
-            const scaleFactor = 6;
-            rect.style.width = (w * scaleFactor) + 'px';
-            rect.style.height = (h * scaleFactor) + 'px';
+        const url = document.getElementById('proc-edit-image-url').value;
+        const fileNameEl = document.getElementById('measure-file-name');
+        if (fileNameEl) {
+            fileNameEl.textContent = url ? (url.startsWith('data:') ? '已上傳 Base64 檔案' : url.split('/').pop()) : '未選擇檔案';
+        }
 
-            // Update labels
-            if (wLabel) wLabel.textContent = w + 'cm';
-            if (hLabel) hLabel.textContent = h + 'cm';
+        if (url) {
+            this.measurementState.img.onload = () => {
+                canvas.width = this.measurementState.img.width;
+                canvas.height = this.measurementState.img.height;
+                this.drawMeasurementCanvas();
+            };
+            this.measurementState.img.src = url;
+        }
+
+        // Event Listeners
+        canvas.onmousedown = (e) => this.handleCanvasMouseDown(e);
+        window.onmousemove = (e) => this.handleCanvasMouseMove(e);
+        window.onmouseup = () => this.handleCanvasMouseUp();
+        canvas.onwheel = (e) => {
+            e.preventDefault();
+            const zoomSpeed = 0.1;
+            const delta = e.deltaY > 0 ? -zoomSpeed : zoomSpeed;
+            const newScale = Math.min(Math.max(this.measurementState.scale + delta, 0.2), 10);
+            this.measurementState.scale = newScale;
+            this.drawMeasurementCanvas();
+        };
+        canvas.oncontextmenu = (e) => e.preventDefault();
+
+        this.renderMeasureList();
+    },
+
+    handleMeasurementFileUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const dataUrl = e.target.result;
+
+            // Update hidden input for saving
+            const urlInput = document.getElementById('proc-edit-image-url');
+            if (urlInput) urlInput.value = dataUrl;
+
+            // Update file name display
+            const nameEl = document.getElementById('measure-file-name');
+            if (nameEl) nameEl.textContent = file.name;
+
+            // Update canvas image
+            if (this.measurementState.img) {
+                this.measurementState.img.onload = () => {
+                    this.measurementState.canvas.width = this.measurementState.img.width;
+                    this.measurementState.canvas.height = this.measurementState.img.height;
+                    this.drawMeasurementCanvas();
+                };
+                this.measurementState.img.src = dataUrl;
+            }
+
+            this.showToast('照片載入成功', 'success');
+        };
+        reader.readAsDataURL(file);
+    },
+
+    setMeasurementMode(mode) {
+        this.measurementState.mode = mode;
+        const btnRef = document.getElementById('btn-mode-ref');
+        const btnMeasure = document.getElementById('btn-mode-measure');
+        const hint = document.getElementById('measure-hint');
+
+        if (btnRef) btnRef.className = `btn btn-sm ${mode === 'reference' ? 'btn-primary' : ''}`;
+        if (btnMeasure) btnMeasure.className = `btn btn-sm ${mode === 'measure' ? 'btn-primary' : ''}`;
+        if (hint) hint.textContent = mode === 'reference' ? '請拖曳框選「基準物」（如商品實體）' : '請拖曳框選「客製範圍」';
+    },
+
+    getMousePos(e) {
+        const canvas = this.measurementState.canvas;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+
+        // Convert to internal coordinates (account for zoom and pan)
+        return {
+            x: ((e.clientX - rect.left) * scaleX - this.measurementState.offset.x) / this.measurementState.scale,
+            y: ((e.clientY - rect.top) * scaleY - this.measurementState.offset.y) / this.measurementState.scale
+        };
+    },
+
+    findRectAtPos(pos) {
+        const rects = this.measurementState.rects;
+        for (let i = rects.length - 1; i >= 0; i--) {
+            const r = rects[i];
+            const x_min = Math.min(r.x1, r.x2);
+            const x_max = Math.max(r.x1, r.x2);
+            const y_min = Math.min(r.y1, r.y2);
+            const y_max = Math.max(r.y1, r.y2);
+            if (pos.x >= x_min && pos.x <= x_max && pos.y >= y_min && pos.y <= y_max) return i;
+        }
+        return null;
+    },
+
+    handleCanvasMouseDown(e) {
+        if (!this.measurementState.img.complete) return;
+
+        // Panning (Middle click or Shift key)
+        if (e.button === 1 || e.shiftKey || e.button === 2) {
+            this.measurementState.isPanning = true;
+            this.measurementState.lastMousePos = { x: e.clientX, y: e.clientY };
+            return;
+        }
+
+        const pos = this.getMousePos(e);
+        const hitIdx = this.findRectAtPos(pos);
+
+        if (hitIdx !== null) {
+            this.measurementState.draggingIdx = hitIdx;
+            const r = this.measurementState.rects[hitIdx];
+            this.measurementState.dragOffset = { x: pos.x - r.x1, y: pos.y - r.y1 };
         } else {
-            rect.style.display = 'none';
+            this.measurementState.currentRect = { x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y };
         }
     },
 
-    // Initialize dragging and resizing for custom area rect
-    initCustomRectInteraction() {
-        const rect = document.getElementById('proc-custom-rect');
-        const container = document.getElementById('proc-outline-container');
-        const handle = document.getElementById('proc-rect-resize-handle');
-        const wInput = document.getElementById('proc-edit-default-w');
-        const hInput = document.getElementById('proc-edit-default-h');
+    handleCanvasMouseMove(e) {
+        if (this.measurementState.isPanning) {
+            const dx = e.clientX - this.measurementState.lastMousePos.x;
+            const dy = e.clientY - this.measurementState.lastMousePos.y;
+            this.measurementState.offset.x += dx;
+            this.measurementState.offset.y += dy;
+            this.measurementState.lastMousePos = { x: e.clientX, y: e.clientY };
+            this.drawMeasurementCanvas();
+            return;
+        }
 
-        if (!rect || !container || !handle) return;
+        const pos = this.getMousePos(e);
 
-        let isDragging = false;
-        let isResizing = false;
-        let startX, startY, startLeft, startTop, startW, startH;
+        if (this.measurementState.draggingIdx !== null) {
+            const idx = this.measurementState.draggingIdx;
+            const r = this.measurementState.rects[idx];
+            const w = r.x2 - r.x1;
+            const h = r.y2 - r.y1;
+            const nx = pos.x - this.measurementState.dragOffset.x;
+            const ny = pos.y - this.measurementState.dragOffset.y;
 
-        // Move/Drag
-        rect.addEventListener('mousedown', (e) => {
-            if (e.target === handle) return;
-            isDragging = true;
-            startX = e.clientX;
-            startY = e.clientY;
-            startLeft = parseInt(rect.style.left) || 0;
-            startTop = parseInt(rect.style.top) || 0;
-            e.preventDefault();
-        });
+            this.measurementState.rects[idx] = { ...r, x1: nx, y1: ny, x2: nx + w, y2: ny + h };
+            this.drawMeasurementCanvas();
+        } else if (this.measurementState.currentRect) {
+            this.measurementState.currentRect.x2 = pos.x;
+            this.measurementState.currentRect.y2 = pos.y;
+            this.drawMeasurementCanvas();
+        }
+    },
 
-        // Resize
-        handle.addEventListener('mousedown', (e) => {
-            isResizing = true;
-            startX = e.clientX;
-            startY = e.clientY;
-            startW = rect.offsetWidth;
-            startH = rect.offsetHeight;
-            e.preventDefault();
-            e.stopPropagation();
-        });
+    handleCanvasMouseUp() {
+        this.measurementState.isPanning = false;
+        this.measurementState.draggingIdx = null;
 
-        window.addEventListener('mousemove', (e) => {
-            if (isDragging) {
-                const dx = e.clientX - startX;
-                const dy = e.clientY - startY;
-                rect.style.left = (startLeft + dx) + 'px';
-                rect.style.top = (startTop + dy) + 'px';
-                rect.dataset.x = rect.style.left;
-                rect.dataset.y = rect.style.top;
+        if (this.measurementState.currentRect) {
+            const r = this.measurementState.currentRect;
+            if (Math.abs(r.x2 - r.x1) > 2 && Math.abs(r.y2 - r.y1) > 2) {
+                if (this.measurementState.mode === 'reference') {
+                    const w_px = Math.abs(r.x2 - r.x1);
+                    const h_px = Math.abs(r.y2 - r.y1);
+                    this.measurementState.ppmX = w_px / parseFloat(this.measurementState.refWidth);
+                    this.measurementState.ppmY = h_px / parseFloat(this.measurementState.refHeight);
+                    this.measurementState.rects = [{ ...r, type: 'reference' }];
+                    this.setMeasurementMode('measure');
+                    this.showToast('比例標定成功，現在可以開始測量範圍', 'success');
+                } else {
+                    this.measurementState.rects.push({ ...r, type: 'measurement' });
+                }
+                this.renderMeasureList();
             }
-            if (isResizing) {
-                const dx = e.clientX - startX;
-                const dy = e.clientY - startY;
-                const newW = Math.max(10, startW + dx);
-                const newH = Math.max(5, startH + dy);
-                rect.style.width = newW + 'px';
-                rect.style.height = newH + 'px';
+            this.measurementState.currentRect = null;
+            this.drawMeasurementCanvas();
+        }
+    },
 
-                // Update inputs (Scale: 1cm = 6px)
-                const scaleFactor = 6;
-                wInput.value = (newW / scaleFactor).toFixed(1);
-                hInput.value = (newH / scaleFactor).toFixed(1);
+    applyMeasurementReference() {
+        const refRect = this.measurementState.rects.find(r => r.type === 'reference');
+        if (!refRect) {
+            this.showToast('請先框選基準物', 'error');
+            return;
+        }
+        const pixelW = Math.abs(refRect.x2 - refRect.x1);
+        const pixelH = Math.abs(refRect.y2 - refRect.y1);
+        this.measurementState.ppmX = pixelW / parseFloat(this.measurementState.refWidth);
+        this.measurementState.ppmY = pixelH / parseFloat(this.measurementState.refHeight);
+        this.setMeasurementMode('measure');
+        this.drawMeasurementCanvas();
+        this.showToast('比例標定成功，現在可以開始測量範圍', 'success');
+    },
 
-                // Update labels
-                const wLabel = document.getElementById('proc-rect-w-label');
-                const hLabel = document.getElementById('proc-rect-h-label');
-                if (wLabel) wLabel.textContent = wInput.value + 'cm';
-                if (hLabel) hLabel.textContent = hInput.value + 'cm';
+    resetMeasurementTool() {
+        this.measurementState.rects = [];
+        this.measurementState.ppmX = null;
+        this.measurementState.ppmY = null;
+        this.measurementState.scale = 1; // Reset zoom
+        this.measurementState.offset = { x: 0, y: 0 }; // Reset pan
+        this.setMeasurementMode('reference');
+        this.drawMeasurementCanvas();
+        this.renderMeasureList();
+    },
+
+    deleteMeasurementRect(index) {
+        this.measurementState.rects.splice(index, 1);
+        this.drawMeasurementCanvas();
+        this.renderMeasureList();
+    },
+
+    renderMeasureList() {
+        const container = document.getElementById('measure-items-container');
+        if (!container) return;
+
+        container.innerHTML = this.measurementState.rects.map((rect, idx) => {
+            const isRef = rect.type === 'reference';
+            const color = isRef ? '#3b82f6' : '#ef4444';
+            const label = isRef ? '基準物' : `測量區域 ${idx + 1}`;
+
+            let dimText = '';
+            if (this.measurementState.ppmX && this.measurementState.ppmY) {
+                const w = (Math.abs(rect.x2 - rect.x1) / this.measurementState.ppmX).toFixed(2);
+                const h = (Math.abs(rect.y2 - rect.y1) / this.measurementState.ppmY).toFixed(2);
+                dimText = `<span style="font-size: 11px; color: #666;">${w} x ${h} cm</span>`;
+            }
+
+            return `
+                <div style="display: flex; align-items: center; justify-content: space-between; background: #fff; padding: 8px 12px; border-radius: 6px; border-left: 3px solid ${color}; shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                    <div style="display: flex; flex-direction: column;">
+                        <span style="font-size: 12px; font-weight: 600;">${label}</span>
+                        ${dimText}
+                    </div>
+                    <button class="btn-ghost-sm" onclick="app.deleteMeasurementRect(${idx})"><i class="fas fa-trash-alt" style="color: #999;"></i></button>
+                </div>
+            `;
+        }).join('');
+    },
+
+    drawMeasurementCanvas() {
+        const { ctx, canvas, img, rects, currentRect, scale, offset, ppmX, ppmY, refWidth, refHeight } = this.measurementState;
+        if (!ctx || !img.complete) return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.save();
+        ctx.translate(offset.x, offset.y);
+        ctx.scale(scale, scale);
+
+        ctx.drawImage(img, 0, 0);
+
+        const refRect = rects.find(r => r.type === 'reference');
+        let refBounds = null;
+        if (refRect) {
+            refBounds = {
+                left: Math.min(refRect.x1, refRect.x2),
+                top: Math.min(refRect.y1, refRect.y2),
+                right: Math.max(refRect.x1, refRect.x2),
+                bottom: Math.max(refRect.y1, refRect.y2)
+            };
+        }
+
+        rects.forEach((rect, idx) => {
+            const isRef = rect.type === 'reference';
+            const baseLineWidth = Math.max(img.width / 400, 1.5) / scale;
+
+            ctx.lineWidth = baseLineWidth;
+            ctx.strokeStyle = isRef ? '#2196F3' : '#F44336';
+
+            const x = Math.min(rect.x1, rect.x2);
+            const y = Math.min(rect.y1, rect.y2);
+            const w = Math.abs(rect.x2 - rect.x1);
+            const h = Math.abs(rect.y2 - rect.y1);
+
+            ctx.strokeRect(x, y, w, h);
+
+            // Text padding and font size
+            const fontSize = Math.max(img.width / 60 / scale, 12);
+            ctx.font = `bold ${fontSize}px sans-serif`;
+
+            if (isRef) {
+                ctx.fillStyle = '#2196F3';
+                ctx.fillText(`基準: ${refWidth}x${refHeight}cm`, x, y - (10 / scale));
+            } else if (ppmX && ppmY) {
+                const w_cm = (w / ppmX).toFixed(2);
+                const h_cm = (h / ppmY).toFixed(2);
+                ctx.fillStyle = '#F44336';
+                ctx.fillText(`${w_cm}x${h_cm}cm`, x, y - (10 / scale));
+
+                // Draw guides
+                if (refBounds) {
+                    ctx.setLineDash([4 / scale, 4 / scale]);
+                    ctx.lineWidth = baseLineWidth / 2;
+                    ctx.strokeStyle = 'rgba(244, 67, 54, 0.4)';
+                    ctx.fillStyle = 'rgba(244, 67, 54, 0.8)';
+                    const guideFontSize = Math.max(img.width / 80 / scale, 10);
+                    ctx.font = `${guideFontSize}px sans-serif`;
+
+                    const centerX = x + w / 2;
+                    const centerY = y + h / 2;
+
+                    // Horizontal Guide (Left)
+                    ctx.beginPath(); ctx.moveTo(refBounds.left, centerY); ctx.lineTo(x, centerY); ctx.stroke();
+                    ctx.fillText(`${((x - refBounds.left) / ppmX).toFixed(2)}cm`, refBounds.left + 5 / scale, centerY - 5 / scale);
+
+                    // Vertical Guide (Top)
+                    ctx.beginPath(); ctx.moveTo(centerX, refBounds.top); ctx.lineTo(centerX, y); ctx.stroke();
+                    ctx.fillText(`${((y - refBounds.top) / ppmY).toFixed(2)}cm`, centerX + 5 / scale, refBounds.top + 15 / scale);
+
+                    ctx.setLineDash([]);
+                }
             }
         });
 
-        window.addEventListener('mouseup', () => {
-            isDragging = false;
-            isResizing = false;
-        });
+        if (currentRect) {
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = Math.max(img.width / 250, 2);
+            ctx.setLineDash([5, 5]);
+            ctx.strokeRect(
+                Math.min(currentRect.x1, currentRect.x2),
+                Math.min(currentRect.y1, currentRect.y2),
+                Math.abs(currentRect.x2 - currentRect.x1),
+                Math.abs(currentRect.y2 - currentRect.y1)
+            );
+            ctx.setLineDash([]);
+        }
     },
 
     // Recalculate discount percentage when price changes
@@ -4800,9 +5112,6 @@ const app = {
         await this.syncBOTRates();
         this.initKeypadListeners();
 
-        // Initial sync
-        if (this.sourceField) this.syncCalculations(this.sourceField);
-
         // Auto-refresh rates every 5 mins
         setInterval(() => this.syncBOTRates(), 5 * 60 * 1000);
     },
@@ -4869,12 +5178,23 @@ const app = {
 
     setSourceField(el) {
         this.sourceField = el;
+        document.querySelectorAll('.calc-input-group').forEach(group => {
+            group.classList.remove('active');
+        });
+        el.parentElement.classList.add('active');
     },
 
     syncCalculations(source) {
         if (!this.exchangeRatesData || !source) return;
 
         const val = parseFloat(source.value) || 0;
+
+        // Update active class on input groups
+        document.querySelectorAll('.calc-input-group').forEach(group => {
+            group.classList.remove('active');
+        });
+        source.parentElement.classList.add('active');
+
         const rates = {};
         this.exchangeRatesData.forEach(r => {
             if (r.currency.includes('美金')) rates.USD = r.sell;
@@ -4898,8 +5218,12 @@ const app = {
             if (!el) return;
 
             if (el !== source) {
-                const converted = ntdValue / toNTD[f];
-                el.value = converted === 0 ? '' : (Math.round(converted * 100) / 100).toFixed(2);
+                if (val === 0) {
+                    el.value = '';
+                } else {
+                    const converted = ntdValue / toNTD[f];
+                    el.value = (Math.round(converted * 100) / 100).toFixed(2);
+                }
                 el.classList.add('calculated');
             } else {
                 el.classList.remove('calculated');
@@ -4984,6 +5308,8 @@ const app = {
     async saveProcurementProduct(id) {
         const payload = {
             name: document.getElementById('proc-edit-name')?.value,
+            intro: document.getElementById('proc-edit-intro')?.value,
+            description: document.getElementById('proc-edit-description')?.value,
             image_url: document.getElementById('proc-edit-image-url')?.value,
             spec: {
                 material: document.getElementById('proc-edit-material')?.value,
@@ -4993,14 +5319,27 @@ const app = {
             },
             custom: {
                 positions_note: document.getElementById('proc-edit-positions-note')?.value,
-                outline_image: document.getElementById('proc-edit-image-url')?.value, // Sync same image
-                default_area: {
-                    w_cm: parseFloat(document.getElementById('proc-edit-default-w')?.value) || null,
-                    h_cm: parseFloat(document.getElementById('proc-edit-default-h')?.value) || null,
-                    x_px: parseInt(document.getElementById('proc-custom-rect')?.style.left) || 0,
-                    y_px: parseInt(document.getElementById('proc-custom-rect')?.style.top) || 0
-                }
+                outline_image: document.getElementById('proc-edit-image-url')?.value,
+                default_area: (() => {
+                    const measureRect = this.measurementState.rects.find(r => r.type === 'measurement');
+                    if (measureRect && this.measurementState.ppmX) {
+                        return {
+                            w_cm: parseFloat((Math.abs(measureRect.x2 - measureRect.x1) / this.measurementState.ppmX).toFixed(2)),
+                            h_cm: parseFloat((Math.abs(measureRect.y2 - measureRect.y1) / this.measurementState.ppmY).toFixed(2)),
+                            x_px: Math.min(measureRect.x1, measureRect.x2),
+                            y_px: Math.min(measureRect.y1, measureRect.y2)
+                        };
+                    }
+                    return { w_cm: null, h_cm: null, x_px: 0, y_px: 0 };
+                })()
             },
+            custom_box_positions: JSON.stringify({
+                ppmX: this.measurementState.ppmX,
+                ppmY: this.measurementState.ppmY,
+                rects: this.measurementState.rects,
+                refWidth: this.measurementState.refWidth,
+                refHeight: this.measurementState.refHeight
+            }),
             qty_range: {
                 min: parseInt(document.getElementById('proc-edit-qty-min')?.value) || 1,
                 max: parseInt(document.getElementById('proc-edit-qty-max')?.value) || null
