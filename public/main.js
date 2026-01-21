@@ -16,6 +16,10 @@ const app = {
         lastMousePos: { x: 0, y: 0 },
         draggingIdx: null,
         dragOffset: { x: 0, y: 0 },
+        draggingIdx: null,
+        dragOffset: { x: 0, y: 0 },
+        history: [], // For Undo
+        zoomTimer: null,
         canvas: null,
         ctx: null,
         img: null
@@ -4321,6 +4325,25 @@ const app = {
                             <!-- 畫布區域 -->
                             <div style="position: relative; background: #222; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 500px; border: 4px solid #f8f9fa; box-shadow: inset 0 2px 10px rgba(0,0,0,0.2);">
                                 <canvas id="measure-canvas" style="max-width: 100%; max-height: 100%; cursor: crosshair;"></canvas>
+                                
+                                <!-- 縮放按鈕組 -->
+                                <div style="position: absolute; top: 20px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 10; user-select: none;">
+                                    <button class="btn btn-sm btn-zoom-control" 
+                                        onmousedown="app.startMeasurementZoom(0.3, true)" 
+                                        onmouseup="app.stopMeasurementZoom()" 
+                                        onmouseleave="app.stopMeasurementZoom()"
+                                        style="background: rgba(255,255,255,0.9); border: 1px solid #ddd; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.15); cursor: pointer; transition: all 0.1s; -webkit-user-select: none;">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-zoom-control" 
+                                        onmousedown="app.startMeasurementZoom(-0.3, true)" 
+                                        onmouseup="app.stopMeasurementZoom()" 
+                                        onmouseleave="app.stopMeasurementZoom()"
+                                        style="background: rgba(255,255,255,0.9); border: 1px solid #ddd; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.15); cursor: pointer; transition: all 0.1s; -webkit-user-select: none;">
+                                        <i class="fas fa-minus"></i>
+                                    </button>
+                                </div>
+
                                 <div id="measure-hint" style="position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; padding: 6px 16px; border-radius: 20px; font-size: 12px; pointer-events: none;">
                                     ${this.measurementState.mode === 'reference' ? '請拖曳框選「基準物」（如商品實體）' : '請拖曳框選「客製範圍」'}
                                 </div>
@@ -4516,6 +4539,7 @@ const app = {
             // Initialize interactions
             this.initMeasurementTool(product.custom_box_positions);
             this.initExchangeTool();
+            this.initGlobalKeyEvents();
 
         } catch (e) {
             this.view.innerHTML = `<div class="card"><div class="card-body"><p>載入失敗: ${e.message}</p></div></div>`;
@@ -4578,6 +4602,7 @@ const app = {
                 this.measurementState.mode = data.ppmX ? 'measure' : 'reference';
                 this.measurementState.scale = 1;
                 this.measurementState.offset = { x: 0, y: 0 };
+                this.measurementState.history = [JSON.stringify(this.measurementState.rects)];
             } catch (e) {
                 console.error('Failed to parse saved measurement data', e);
             }
@@ -4602,14 +4627,6 @@ const app = {
         canvas.onmousedown = (e) => this.handleCanvasMouseDown(e);
         window.onmousemove = (e) => this.handleCanvasMouseMove(e);
         window.onmouseup = () => this.handleCanvasMouseUp();
-        canvas.onwheel = (e) => {
-            e.preventDefault();
-            const zoomSpeed = 0.1;
-            const delta = e.deltaY > 0 ? -zoomSpeed : zoomSpeed;
-            const newScale = Math.min(Math.max(this.measurementState.scale + delta, 0.2), 10);
-            this.measurementState.scale = newScale;
-            this.drawMeasurementCanvas();
-        };
         canvas.oncontextmenu = (e) => e.preventDefault();
 
         this.renderMeasureList();
@@ -4644,6 +4661,38 @@ const app = {
             this.showToast('照片載入成功', 'success');
         };
         reader.readAsDataURL(file);
+    },
+
+    handleMeasurementZoom(delta) {
+        const newScale = Math.min(Math.max(this.measurementState.scale + delta, 0.2), 10);
+        if (newScale !== this.measurementState.scale) {
+            this.measurementState.scale = newScale;
+            this.drawMeasurementCanvas();
+        }
+    },
+
+    startMeasurementZoom(delta, isInitial = false) {
+        this.stopMeasurementZoom();
+
+        // Immediate action for first click
+        if (isInitial) {
+            this.handleMeasurementZoom(delta);
+        }
+
+        // Setup continuous zoom after a short hold
+        this.measurementState.zoomTimer = setTimeout(() => {
+            const continuousDelta = delta > 0 ? 0.08 : -0.08;
+            this.measurementState.zoomInterval = setInterval(() => {
+                this.handleMeasurementZoom(continuousDelta);
+            }, 30); // Higher frequency for smoothness
+        }, 350); // Slightly longer wait to distinguish intentional hold
+    },
+
+    stopMeasurementZoom() {
+        if (this.measurementState.zoomTimer) clearTimeout(this.measurementState.zoomTimer);
+        if (this.measurementState.zoomInterval) clearInterval(this.measurementState.zoomInterval);
+        this.measurementState.zoomTimer = null;
+        this.measurementState.zoomInterval = null;
     },
 
     setMeasurementMode(mode) {
@@ -4686,12 +4735,15 @@ const app = {
     handleCanvasMouseDown(e) {
         if (!this.measurementState.img.complete) return;
 
-        // Panning (Middle click or Shift key)
+        // Panning (Middle click or Shift key or Right click)
         if (e.button === 1 || e.shiftKey || e.button === 2) {
             this.measurementState.isPanning = true;
             this.measurementState.lastMousePos = { x: e.clientX, y: e.clientY };
             return;
         }
+
+        // Save history before change
+        this.pushMeasurementHistory();
 
         const pos = this.getMousePos(e);
         const hitIdx = this.findRectAtPos(pos);
@@ -4703,6 +4755,58 @@ const app = {
         } else {
             this.measurementState.currentRect = { x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y };
         }
+    },
+
+    pushMeasurementHistory() {
+        if (!this.measurementState.history) this.measurementState.history = [];
+        const state = JSON.stringify(this.measurementState.rects);
+        // Only push if different from last state
+        if (this.measurementState.history.length === 0 || this.measurementState.history[this.measurementState.history.length - 1] !== state) {
+            this.measurementState.history.push(state);
+            if (this.measurementState.history.length > 50) this.measurementState.history.shift();
+        }
+    },
+
+    handleMeasurementUndo() {
+        if (this.measurementState.history && this.measurementState.history.length > 0) {
+            const lastState = JSON.stringify(this.measurementState.rects);
+            let stateToRestore = this.measurementState.history.pop();
+
+            // If current state is same as last history, pop again to actually go back
+            if (stateToRestore === lastState && this.measurementState.history.length > 0) {
+                stateToRestore = this.measurementState.history.pop();
+            }
+
+            this.measurementState.rects = JSON.parse(stateToRestore);
+
+            // Re-calculate scales if needed (if reference was undone)
+            const refRect = this.measurementState.rects.find(r => r.type === 'reference');
+            if (refRect) {
+                const w_px = Math.abs(refRect.x2 - refRect.x1);
+                const h_px = Math.abs(refRect.y2 - refRect.y1);
+                this.measurementState.ppmX = w_px / parseFloat(this.measurementState.refWidth);
+                this.measurementState.ppmY = h_px / parseFloat(this.measurementState.refHeight);
+            } else {
+                this.measurementState.ppmX = null;
+                this.measurementState.ppmY = null;
+            }
+
+            this.drawMeasurementCanvas();
+            this.renderMeasureList();
+            this.showToast('已回復上一步', 'info');
+        }
+    },
+
+    initGlobalKeyEvents() {
+        window.onkeydown = (e) => {
+            // CMD+Z (Mac) or CTRL+Z (Windows)
+            if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
+                if (this.currentRoute === 'procurement-products-edit' || document.getElementById('measure-canvas')) {
+                    e.preventDefault();
+                    this.handleMeasurementUndo();
+                }
+            }
+        };
     },
 
     handleCanvasMouseMove(e) {
@@ -4732,6 +4836,19 @@ const app = {
             this.measurementState.currentRect.x2 = pos.x;
             this.measurementState.currentRect.y2 = pos.y;
             this.drawMeasurementCanvas();
+        } else {
+            // Cursor interaction
+            const hitIdx = this.findRectAtPos(pos);
+            const canvas = this.measurementState.canvas;
+            if (canvas) {
+                if (hitIdx !== null && !this.measurementState.isPanning) {
+                    canvas.style.cursor = 'move';
+                } else if (this.measurementState.isPanning) {
+                    canvas.style.cursor = 'grabbing';
+                } else {
+                    canvas.style.cursor = 'crosshair';
+                }
+            }
         }
     },
 
@@ -4753,6 +4870,7 @@ const app = {
                 } else {
                     this.measurementState.rects.push({ ...r, type: 'measurement' });
                 }
+                this.pushMeasurementHistory();
                 this.renderMeasureList();
             }
             this.measurementState.currentRect = null;
