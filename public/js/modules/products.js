@@ -21,7 +21,7 @@ export const ProductModule = {
                     </button>
                 </div>
                 
-                <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:20px; background:#fff; padding:15px; border-radius:8px; border:1px solid #e5e7eb">
+                 <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:20px; background:#fff; padding:15px; border-radius:8px; border:1px solid #e5e7eb">
                     <div class="form-group" style="flex:2">
                         <label>關鍵字搜尋</label>
                         <input type="text" id="filter-keyword" class="form-control" placeholder="商品名稱、ID、描述..." value="${app.productFilters.keyword}">
@@ -71,7 +71,7 @@ export const ProductModule = {
                             </tr>
                         </thead>
                         <tbody id="product-list-body">
-                            ${this.renderProductRows(products)}
+                             ${this.renderProductRows(products)}
                         </tbody>
                     </table>
                 </div>
