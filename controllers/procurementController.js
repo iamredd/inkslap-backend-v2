@@ -1,75 +1,265 @@
 const { db } = require('../database');
+const { v4: uuidv4 } = require('uuid');
+
+// Helper to generate 12-character alphanumeric code
+function generate12CharCode() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    let code = '';
+    for (let i = 0; i < 12; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+}
 
 exports.listProcurementProducts = (req, res) => {
     const { q, status, series, page = 1, pageSize = 20 } = req.query;
     const limit = Math.min(Math.max(parseInt(pageSize) || 20, 1), 200);
     const offset = (Math.max(parseInt(page) || 1, 1) - 1) * limit;
 
-    let sql = `SELECT p.*, (SELECT COUNT(*) FROM procurement_products) as total_count FROM procurement_products p WHERE 1=1`;
-    let countSql = `SELECT COUNT(*) as count FROM procurement_products WHERE 1=1`;
+    let where = ' WHERE 1=1';
     const params = [];
 
     if (q) {
         const keyword = `%${q}%`;
-        sql += ` AND (p.name LIKE ? OR p.code LIKE ? OR p.material LIKE ?)`;
-        countSql += ` AND (name LIKE ? OR code LIKE ? OR material LIKE ?)`;
+        where += ` AND (p.name LIKE ? OR p.code LIKE ? OR p.spec_material LIKE ?)`;
         params.push(keyword, keyword, keyword);
     }
     if (status) {
-        sql += ` AND p.status = ?`;
-        countSql += ` AND status = ?`;
+        where += ` AND p.status = ?`;
         params.push(status);
     }
     if (series) {
-        sql += ` AND p.series = ?`;
-        countSql += ` AND series = ?`;
+        where += ` AND p.series = ?`;
         params.push(series);
     }
 
-    sql += ` ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`;
+    const sql = `SELECT p.*, (SELECT COUNT(*) FROM procurement_products p2 ${where}) as total_count FROM procurement_products p ${where} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`;
     const queryParams = [...params, limit, offset];
 
     db.all(sql, queryParams, (err, rows) => {
         if (err) return res.status(500).json({ error: err.message });
         const total = rows.length > 0 ? rows[0].total_count : 0;
         res.json({
-            data: rows,
-            pagination: {
-                total,
-                page: parseInt(page),
-                pageSize: limit,
-                totalPages: Math.ceil(total / limit)
-            }
+            items: rows,
+            totalCount: total,
+            page: parseInt(page),
+            pageSize: limit
         });
     });
 };
 
 exports.getProcurementProductById = (req, res) => {
     const { id } = req.params;
-    db.get(`SELECT * FROM procurement_products WHERE id = ?`, [id], (err, row) => {
+
+    db.get(`SELECT * FROM procurement_products WHERE id = ?`, [id], (err, product) => {
         if (err) return res.status(500).json({ error: err.message });
-        if (!row) return res.status(404).json({ error: 'Not Found' });
-        res.json(row);
+        if (!product) return res.status(404).json({ error: 'Product not found' });
+
+        // Parse spec JSON if it exists (though schema has individual columns, some legacy might use JSON)
+        try {
+            product.spec = {
+                material: product.spec_material,
+                size: product.spec_size,
+                weight: product.spec_weight,
+                packaging: product.spec_packaging
+            };
+        } catch (e) { }
+
+        // Fetch pricing blocks
+        db.all(`SELECT * FROM procurement_pricing_blocks WHERE product_id = ?`, [id], (err, pricing_blocks) => {
+            if (err) return res.status(500).json({ error: err.message });
+            product.pricing_blocks = pricing_blocks;
+
+            // Fetch mass tiers
+            db.all(`SELECT * FROM procurement_mass_tiers WHERE product_id = ? ORDER BY min_qty ASC`, [id], (err, mass_tiers) => {
+                if (err) return res.status(500).json({ error: err.message });
+                product.mass_tiers = mass_tiers;
+                res.json(product);
+            });
+        });
+    });
+};
+
+exports.createProcurementProduct = (req, res) => {
+    const { name, max_order_qty, image_url, spec, moq } = req.body;
+    const id = `PROC-${uuidv4().slice(0, 8).toUpperCase()}`;
+    const code = generate12CharCode();
+
+    db.serialize(() => {
+        db.run('BEGIN TRANSACTION');
+
+        const sql = `
+            INSERT INTO procurement_products (id, code, name, status, image_url, max_order_qty, spec_material)
+            VALUES (?, ?, ?, 'draft', ?, ?, ?)
+        `;
+        const params = [id, code, name, image_url || '', max_order_qty || null, spec?.material || ''];
+
+        db.run(sql, params, function (err) {
+            if (err) {
+                db.run('ROLLBACK');
+                return res.status(500).json({ error: err.message });
+            }
+
+            // If MOQ is provided, create a default 'bulk' pricing block
+            if (moq) {
+                const pbId = `PB-${uuidv4().slice(0, 6)}`;
+                db.run(`INSERT INTO procurement_pricing_blocks (id, product_id, type, min_qty) VALUES (?, ?, 'bulk', ?)`,
+                    [pbId, id, parseInt(moq) || 0],
+                    (err) => {
+                        if (err) {
+                            db.run('ROLLBACK');
+                            return res.status(500).json({ error: err.message });
+                        }
+                        commitAndRespond();
+                    }
+                );
+            } else {
+                commitAndRespond();
+            }
+        });
+
+        function commitAndRespond() {
+            db.run('COMMIT', (err) => {
+                if (err) return res.status(500).json({ error: err.message });
+                res.json({ success: true, id, code });
+            });
+        }
     });
 };
 
 exports.updateProcurementProduct = (req, res) => {
     const { id } = req.params;
-    const fields = req.body;
-    const sets = [];
-    const params = [];
-    Object.keys(fields).forEach(key => {
-        if (key !== 'id' && key !== 'updated_at') {
-            sets.push(`${key} = ?`);
-            params.push(fields[key]);
-        }
+    const {
+        name, intro, description, image_url, spec,
+        custom_box_positions, pricing_blocks, mass_tiers
+    } = req.body;
+
+    db.serialize(() => {
+        db.run('BEGIN TRANSACTION');
+
+        const mainSql = `
+            UPDATE procurement_products SET 
+                name = ?, intro = ?, description = ?, image_url = ?, 
+                spec_material = ?, spec_size = ?, spec_weight = ?, spec_packaging = ?,
+                custom_box_positions = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        `;
+        const mainParams = [
+            name, intro, description, image_url,
+            spec?.material, spec?.size, spec?.weight, spec?.packaging,
+            custom_box_positions, id
+        ];
+
+        db.run(mainSql, mainParams, function (err) {
+            if (err) {
+                db.run('ROLLBACK');
+                return res.status(500).json({ error: err.message });
+            }
+
+            // Update pricing blocks (Delete and Recreate)
+            db.run(`DELETE FROM procurement_pricing_blocks WHERE product_id = ?`, [id], (err) => {
+                if (err) {
+                    db.run('ROLLBACK');
+                    return res.status(500).json({ error: err.message });
+                }
+
+                if (pricing_blocks && pricing_blocks.length > 0) {
+                    const stmt = db.prepare(`
+                        INSERT INTO procurement_pricing_blocks 
+                        (id, product_id, type, price_amount, lead_time_days, min_qty, max_qty, qty_step)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    `);
+                    pricing_blocks.forEach(pb => {
+                        stmt.run([`PB-${uuidv4().slice(0, 6)}`, id, pb.type, pb.price_amount, pb.lead_time_days, pb.min_qty, pb.max_qty, pb.qty_step]);
+                    });
+                    stmt.finalize();
+                }
+
+                // Update mass tiers (Delete and Recreate)
+                db.run(`DELETE FROM procurement_mass_tiers WHERE product_id = ?`, [id], (err) => {
+                    if (err) {
+                        db.run('ROLLBACK');
+                        return res.status(500).json({ error: err.message });
+                    }
+
+                    if (mass_tiers && mass_tiers.length > 0) {
+                        const stmt = db.prepare(`
+                            INSERT INTO procurement_mass_tiers 
+                            (id, product_id, min_qty, max_qty, discount_price_amount, lead_time_days)
+                            VALUES (?, ?, ?, ?, ?, ?)
+                        `);
+                        mass_tiers.forEach(t => {
+                            stmt.run([`T-${uuidv4().slice(0, 6)}`, id, t.min_qty, t.max_qty, t.discount_price_amount, t.lead_time_days]);
+                        });
+                        stmt.finalize();
+                    }
+
+                    db.run('COMMIT', (err) => {
+                        if (err) return res.status(500).json({ error: err.message });
+                        res.json({ success: true });
+                    });
+                });
+            });
+        });
     });
+};
 
-    if (sets.length === 0) return res.json({ success: true });
-
-    params.push(id);
-    db.run(`UPDATE procurement_products SET ${sets.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, params, function (err) {
+exports.deleteProcurementProduct = (req, res) => {
+    const { id } = req.params;
+    db.run(`DELETE FROM procurement_products WHERE id = ?`, [id], function (err) {
         if (err) return res.status(500).json({ error: err.message });
-        res.json({ success: true, changes: this.changes });
+        res.json({ success: true });
+    });
+};
+
+exports.archiveProcurementProduct = (req, res) => {
+    const { id } = req.params;
+    db.run(`UPDATE procurement_products SET status = 'archived' WHERE id = ?`, [id], function (err) {
+        if (err) return res.status(500).json({ error: err.message });
+        res.json({ success: true });
+    });
+};
+
+exports.publishProcurementProduct = (req, res) => {
+    const { id } = req.params;
+
+    // 1. Get info from procurement_products
+    db.get(`SELECT * FROM procurement_products WHERE id = ?`, [id], (err, procProduct) => {
+        if (err) return res.status(500).json({ error: err.message });
+        if (!procProduct) return res.status(404).json({ error: 'Not found' });
+
+        // 2. Check if already synced
+        db.get(`SELECT id FROM products WHERE procurement_product_id = ?`, [id], (err, existing) => {
+            if (err) return res.status(500).json({ error: err.message });
+
+            const productId = existing ? existing.id : `P-${Date.now().toString().slice(-8)}`;
+            const action = existing ? 'UPDATE' : 'INSERT';
+
+            db.serialize(() => {
+                db.run('BEGIN TRANSACTION');
+
+                // 3. Upsert into products table
+                if (action === 'INSERT') {
+                    db.run(`
+                        INSERT INTO products (id, product_code, title, status, procurement_product_id, description, subtitle)
+                        VALUES (?, ?, ?, 'active', ?, ?, ?)
+                    `, [productId, procProduct.code, procProduct.name, id, procProduct.description, procProduct.intro]);
+                } else {
+                    db.run(`
+                        UPDATE products SET 
+                            title = ?, description = ?, subtitle = ?, status = 'active'
+                        WHERE id = ?
+                    `, [procProduct.name, procProduct.description, procProduct.intro, productId]);
+                }
+
+                // 4. Set procurement product status to active
+                db.run(`UPDATE procurement_products SET status = 'active' WHERE id = ?`, [id]);
+
+                db.run('COMMIT', (err) => {
+                    if (err) return res.status(500).json({ error: err.message });
+                    res.json({ success: true, message: 'Published successfully', product_id: productId, product_code: procProduct.code });
+                });
+            });
+        });
     });
 };

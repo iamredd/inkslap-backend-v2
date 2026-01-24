@@ -14,7 +14,6 @@ export const API = {
 
         if (response.status === 401) {
             localStorage.removeItem('inkslap_token');
-            window.location.reload(); // Force re-login
             throw new Error('Unauthorized');
         }
 

@@ -1,0 +1,896 @@
+import { API } from '../utils/api.js';
+
+export const ProcurementModule = {
+    // Module state for exchange tool
+    exchangeRatesData: null,
+    sourceField: null,
+    calcExpression: '',
+
+    async listProducts(q = '', status = '', page = 1, pageSize = 20) {
+        const params = new URLSearchParams({ q, status, page, pageSize });
+        const res = await API.get(`/api/procurement-products?${params.toString()}`);
+        return await res.json();
+    },
+
+    goBack() {
+        if (this.app) this.app.navigate('procurement-products');
+    },
+
+    handleSave(id) {
+        if (this.app) this.save(id, this.app);
+    },
+
+    handlePublish(id) {
+        if (this.app) this.publish(id, this.app);
+    },
+
+    async renderProcurementProducts(app) {
+        const q = app.procurementFilters?.q || '';
+        const status = app.procurementFilters?.status || '';
+
+        app.view.innerHTML = `
+            <div class="header-actions">
+                <h1 class="page-title">商品資料庫</h1>
+                <div>
+                    <button class="btn btn-primary" id="btn-proc-create">
+                        <i class="fas fa-plus"></i> 新增商品
+                    </button>
+                </div>
+            </div>
+
+            <div class="product-filters">
+                <div class="form-group">
+                    <label>搜尋</label>
+                    <input type="text" id="proc-search" class="form-control" placeholder="代碼或名稱" value="${q}">
+                </div>
+                <div class="form-group">
+                    <label>狀態</label>
+                    <select id="proc-status-filter" class="form-control">
+                        <option value="">全部</option>
+                        <option value="draft" ${status === 'draft' ? 'selected' : ''}>草稿</option>
+                        <option value="active" ${status === 'active' ? 'selected' : ''}>上架中</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" id="btn-proc-search"><i class="fas fa-search"></i> 搜尋</button>
+            </div>
+
+            <div class="card">
+                <table class="data-table" style="table-layout: fixed; width: 100%">
+                    <thead>
+                        <tr>
+                            <th style="width: 215px; padding-left: 115px">商品縮圖</th>
+                            <th style="width: 170px">商品代碼</th>
+                            <th style="width: 177px">商品名稱</th>
+                            <th style="width: 103px">狀態</th>
+                            <th style="width: 211px">同步時間</th>
+                            <th style="width: auto">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="proc-products-body">
+                        <tr><td colspan="6" style="text-align: center; padding: 40px;">載入中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        `;
+
+        document.getElementById('btn-proc-search').onclick = () => {
+            app.procurementFilters.q = document.getElementById('proc-search').value;
+            app.procurementFilters.status = document.getElementById('proc-status-filter').value;
+            this.loadProducts(app);
+        };
+
+        document.getElementById('btn-proc-create').onclick = () => this.showCreateModal(app);
+
+        await this.loadProducts(app);
+    },
+
+    showCreateModal(app) {
+        // Remove existing modal if any
+        const existing = document.getElementById('proc-create-modal');
+        if (existing) existing.remove();
+
+        const modal = document.createElement('div');
+        modal.id = 'proc-create-modal';
+        modal.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; z-index:9999';
+        modal.innerHTML = `
+            <div style="background:white; padding:25px; border-radius:12px; width:450px; box-shadow:0 4px 20px rgba(0,0,0,0.15)">
+                <h3 style="margin:0 0 20px 0; font-size:1.2rem; color:#333">新增商品</h3>
+                <div style="margin-bottom:15px">
+                    <label style="display:block; margin-bottom:5px; font-size:0.9rem; color:#666">商品名稱</label>
+                    <input type="text" id="new-proc-name" class="form-control" style="width:100%" placeholder="輸入商品名稱">
+                </div>
+                <div style="margin-bottom:15px">
+                     <label style="display:block; margin-bottom:5px; font-size:0.9rem; color:#666">商品代碼</label>
+                     <input type="text" class="form-control" style="width:100%; background:#f5f5f5; color:#999" value="系統自動生成" disabled>
+                </div>
+                <div style="margin-bottom:15px">
+                    <label style="display:block; margin-bottom:5px; font-size:0.9rem; color:#666">商品縮圖 (URL 或上傳)</label>
+                    <div style="display:flex; gap:10px; margin-bottom:8px">
+                         <input type="text" id="new-proc-img-url" class="form-control" style="flex:1" placeholder="輸入網址">
+                         <button class="btn" style="border:1px solid #ddd; background:#f8fafc" onclick="document.getElementById('new-proc-file').click()">上傳</button>
+                         <input type="file" id="new-proc-file" style="display:none" accept="image/*">
+                    </div>
+                    <div style="height:120px; background:#f9f9f9; display:flex; align-items:center; justify-content:center; border:1px dashed #ddd; border-radius:6px; overflow:hidden">
+                        <img id="new-proc-preview" style="max-height:100%; max-width:100%; display:none" src="">
+                        <span id="new-proc-placeholder" style="color:#ccc; font-size:12px">圖片預覽</span>
+                    </div>
+                </div>
+                 <div style="margin-bottom:20px">
+                    <label style="display:block; margin-bottom:5px; font-size:0.9rem; color:#666">最小起定 (MOQ)</label>
+                    <input type="number" id="new-proc-moq" class="form-control" style="width:100%" placeholder="0">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px">
+                    <button class="btn" id="btn-cancel-create" style="padding:8px 16px; border:1px solid #ddd; background:white; border-radius:6px; cursor:pointer">取消</button>
+                    <button class="btn btn-primary" id="btn-confirm-create" style="padding:8px 16px; background:#0ea5e9; color:white; border:none; border-radius:6px; cursor:pointer">確認建立</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        const inputName = document.getElementById('new-proc-name');
+        const inputImg = document.getElementById('new-proc-img-url');
+        const inputFile = document.getElementById('new-proc-file');
+        const imgPreview = document.getElementById('new-proc-preview');
+        const imgPlaceholder = document.getElementById('new-proc-placeholder');
+        const inputMoq = document.getElementById('new-proc-moq');
+
+        setTimeout(() => inputName.focus(), 100);
+
+        const updatePreview = (src) => {
+            if (src) {
+                imgPreview.src = src;
+                imgPreview.style.display = 'block';
+                imgPlaceholder.style.display = 'none';
+            } else {
+                imgPreview.style.display = 'none';
+                imgPlaceholder.style.display = 'block';
+            }
+        };
+
+        inputImg.oninput = () => updatePreview(inputImg.value);
+
+        inputFile.onchange = async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('logo', file);
+
+            try {
+                imgPlaceholder.textContent = '上傳中...';
+                const rawRes = await fetch('/api/design/upload-asset', { method: 'POST', body: formData });
+                const parseRes = await rawRes.json();
+
+                if (parseRes.success && parseRes.files && parseRes.files.logo) {
+                    const url = `/uploads/${parseRes.files.logo[0].filename}`;
+                    inputImg.value = url;
+                    updatePreview(url);
+                } else {
+                    alert('上傳失敗');
+                    imgPlaceholder.textContent = '圖片預覽';
+                }
+            } catch (err) {
+                console.error(err);
+                alert('上傳發生錯誤');
+                imgPlaceholder.textContent = '圖片預覽';
+            }
+        };
+
+        const close = () => modal.remove();
+        document.getElementById('btn-cancel-create').onclick = close;
+
+        const confirm = () => {
+            const name = inputName.value.trim();
+            if (!name) return alert('請輸入名稱');
+
+            const payload = {
+                name,
+                image_url: inputImg.value.trim(),
+                moq: parseInt(inputMoq.value) || 0
+            };
+
+            close();
+            this.createProduct(payload, app);
+        };
+
+        document.getElementById('btn-confirm-create').onclick = confirm;
+        inputName.onkeydown = (e) => {
+            if (e.key === 'Enter') confirm();
+            if (e.key === 'Escape') close();
+        };
+
+        // Close on background click
+        modal.onclick = (e) => {
+            if (e.target === modal) close();
+        };
+    },
+
+    async createProduct(param, app) {
+        try {
+            const payload = typeof param === 'string' ? { name: param } : param;
+            const res = await API.post('/api/procurement-products', payload);
+            const data = await res.json();
+            if (data.id) {
+                app.navigate('procurement-product-edit', { id: data.id });
+            }
+        } catch (e) {
+            alert('建立失敗: ' + e.message);
+        }
+    },
+
+    async loadProducts(app) {
+        const tbody = document.getElementById('proc-products-body');
+        const f = app.procurementFilters;
+        try {
+            const result = await this.listProducts(f.q, f.status, f.page, f.pageSize);
+            const items = result.items || [];
+
+            if (items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px;">暫無資料</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = items.map(p => `
+                <tr class="product-row" style="cursor:pointer">
+                    <td onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})" style="padding-left: 115px">
+                        <img src="${p.image_url || '/assets/img/' + p.code + '.png'}" style="width:40px;height:40px;object-fit:cover;border-radius:4px" onerror="if(this.src.endsWith('.png')){this.src=this.src.replace('.png','.jpg')}else{this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'100\' height=\'100\' viewBox=\'0 0 100 100\'%3E%3Crect fill=\'%23f1f5f9\' width=\'100\' height=\'100\'/%3E%3Ctext fill=\'%2394a3b8\' font-family=\'sans-serif\' font-size=\'12\' dy=\'4\' x=\'50\' y=\'50\' text-anchor=\'middle\'%3EImg%3C/text%3E%3C/svg%3E'}">
+                    </td>
+                    <td onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})"><code>${p.code}</code></td>
+                    <td onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})">${p.name}</td>
+                    <td><span class="status-badge status-${p.status}">${p.status === 'draft' ? '草稿' : p.status === 'active' ? '上架中' : '已封存'}</span></td>
+                    <td>${new Date(p.updated_at).toLocaleString()}</td>
+                    <td style="position: relative; min-width: 200px">
+                        <div style="position: absolute; right: 0; width: 360px; top: 0; height: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 10px;">
+                            <button class="btn btn-sm" onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})">編輯</button>
+                            <button class="btn btn-sm" style="color:var(--danger)" onclick="event.stopPropagation(); window.ProcurementModule.deleteProduct('${p.id}', app)">刪除</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+
+            if (result.totalCount !== undefined) {
+                this.renderPagination(app, result);
+            }
+        } catch (e) {
+            console.error('Failed to load procurement products:', e);
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:red">載入失敗: ${e.message}</td></tr>`;
+        }
+    },
+
+    renderPagination(app, data) {
+        let paginationEl = document.getElementById('proc-pagination');
+        if (!paginationEl) {
+            paginationEl = document.createElement('div');
+            paginationEl.id = 'proc-pagination';
+            paginationEl.className = 'pagination';
+            paginationEl.style.cssText = 'margin-top:20px; display:flex; justify-content:center; gap:10px; align-items:center;';
+            document.querySelector('.card').appendChild(paginationEl);
+        }
+
+        const totalPages = Math.ceil(data.totalCount / data.pageSize);
+        paginationEl.innerHTML = `
+            <button class="btn btn-sm" ${app.procurementFilters.page <= 1 ? 'disabled' : ''} id="proc-prev">上一頁</button>
+            <span>第 ${data.page} / ${totalPages || 1} 頁 (共 ${data.totalCount} 筆)</span>
+            <button class="btn btn-sm" ${app.procurementFilters.page >= totalPages ? 'disabled' : ''} id="proc-next">下一頁</button>
+        `;
+
+        document.getElementById('proc-prev').onclick = () => {
+            app.procurementFilters.page--;
+            this.loadProducts(app);
+        };
+        document.getElementById('proc-next').onclick = () => {
+            app.procurementFilters.page++;
+            this.loadProducts(app);
+        };
+    },
+
+    async deleteProduct(id, app) {
+        if (!confirm('確定要刪除此商品嗎？此操作無法復原。')) return;
+        try {
+            await API.delete(`/api/procurement-products/${id}`);
+            alert('已刪除');
+            this.loadProducts(app);
+        } catch (e) {
+            alert('刪除失敗: ' + e.message);
+        }
+    },
+
+    updateGlobalHeader(p) {
+        const headerLeft = document.querySelector('.header-left');
+        const header = document.querySelector('.header');
+        const breadcrumb = document.getElementById('breadcrumb');
+        const userProfile = document.querySelector('.user-profile');
+
+        if (breadcrumb) breadcrumb.style.display = 'none';
+
+        // Custom Left Controls (Back, Title, Status)
+        const leftControls = document.createElement('div');
+        leftControls.className = 'custom-header-controls';
+        leftControls.style.cssText = 'display:flex; align-items:center; gap:15px';
+        leftControls.innerHTML = `
+            <button class="btn" id="btn-back-proc" onclick="window.ProcurementModule.goBack()"><i class="fas fa-arrow-left"></i> 返回</button>
+            <h2 style="margin:0; font-size:24px">${p.name}</h2>
+            <span class="status-badge status-${p.status}">${p.status === 'draft' ? '草稿' : p.status === 'active' ? '上架中' : '已封存'}</span>
+        `;
+        if (headerLeft) headerLeft.appendChild(leftControls);
+
+        // Custom Right Actions (Publish, Save)
+        const rightActions = document.createElement('div');
+        rightActions.className = 'custom-header-controls';
+        rightActions.style.cssText = 'display:flex; gap:10px; margin-right: 20px; margin-left: auto';
+
+        rightActions.innerHTML = `
+            ${p.status === 'draft' ? `<button class="btn btn-primary" style="background:#10b981; border-color:#10b981" onclick="window.ProcurementModule.handlePublish('${p.id}')"><i class="fas fa-rocket"></i> 發布至商品管理</button>` : ''}
+            <button class="btn btn-primary" onclick="window.ProcurementModule.handleSave('${p.id}')"><i class="fas fa-save"></i> 儲存變更</button>
+        `;
+
+        if (header && userProfile) {
+            header.insertBefore(rightActions, userProfile);
+        }
+    },
+
+    async renderEdit(app, params) {
+        this.app = app;
+        if (!params?.id) return app.navigate('procurement-products');
+
+        const res = await API.get(`/api/procurement-products/${params.id}`);
+        const p = await res.json();
+
+        this.updateGlobalHeader(p);
+
+        // Transform pricing_blocks array to pricing object for easier access
+        const pricing = {};
+        if (p.pricing_blocks) {
+            p.pricing_blocks.forEach(pb => {
+                pricing[pb.type] = {
+                    price: pb.price_amount,
+                    lead_days: pb.lead_time_days,
+                    min_qty: pb.min_qty,
+                    max_qty: pb.max_qty,
+                    qty_step: pb.qty_step
+                };
+            });
+        }
+
+        app.view.innerHTML = `
+            <div class="proc-edit-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:20px">
+                <!-- Left Column -->
+                <div class="proc-left-col">
+                    <div class="card" style="margin-bottom:20px">
+                        <div class="card-body">
+                            <h4 style="color:var(--primary); margin-bottom:15px">基本資訊</h4>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px">
+                                <div class="form-group"><label>代碼</label><input class="form-control" value="${p.code}" readonly disabled style="background:#f5f5f5"></div>
+                                <div class="form-group"><label>名稱</label><input id="proc-name" class="form-control" value="${p.name || ''}"></div>
+                                <div class="form-group" style="grid-column: span 2"><label>簡介 (限50字)</label><input id="proc-intro" class="form-control" value="${p.intro || ''}" maxlength="50"></div>
+                                <div class="form-group" style="grid-column: span 2"><label>詳細描述</label><textarea id="proc-desc" class="form-control" rows="4">${p.description || ''}</textarea></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card" style="margin-bottom:20px">
+                        <div class="card-body">
+                            <h4 style="color:var(--primary); margin-bottom:15px">規格屬性</h4>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px">
+                                <div class="form-group"><label>材質</label><input id="proc-spec-material" class="form-control" value="${p.spec?.material || ''}"></div>
+                                <div class="form-group"><label>尺寸</label><input id="proc-spec-size" class="form-control" value="${p.spec?.size || ''}"></div>
+                                <div class="form-group"><label>重量</label><input id="proc-spec-weight" class="form-control" value="${p.spec?.weight || ''}"></div>
+                                <div class="form-group"><label>包裝</label><input id="proc-spec-packaging" class="form-control" value="${p.spec?.packaging || ''}"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column -->
+                <div class="proc-right-col">
+                    <div class="card" style="margin-bottom:20px">
+                        <div class="card-body">
+                            <h4 style="color:var(--primary); margin-bottom:15px">定價區塊 (Pricing Blocks)</h4>
+                            <div id="pricing-blocks-container">
+                                ${this.renderPricingBlocks(p.pricing_blocks)}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card" style="margin-bottom:20px">
+                        <div class="card-body">
+                            <h4 style="color:var(--primary); margin-bottom:15px; display:flex; justify-content:space-between">
+                                階梯定價 (Mass Tiers)
+                                <button class="btn btn-sm btn-primary" onclick="window.ProcurementModule.addTierRow()"><i class="fas fa-plus"></i> 新增</button>
+                            </h4>
+                            <div id="tier-header" style="display:grid; grid-template-columns:1fr 1fr 80px 1fr 1fr 40px; gap:8px; font-size:11px; color:#666; margin-bottom:8px; padding:0 4px">
+                                <span>最小數量</span><span>最大數量</span><span>折扣%</span><span>折扣價</span><span>交期(天)</span><span></span>
+                            </div>
+                            <div id="proc-tiers-container">
+                                ${this.renderTierRows(p.mass_tiers, pricing?.bulk?.lead_days)}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 客製尺寸標註系統 -->
+            <div class="card" style="margin-bottom:20px">
+                <div class="card-body">
+                    <h4 style="color:var(--primary); margin-bottom:15px"><i class="fas fa-ruler"></i> 客製尺寸標註系統</h4>
+                    <div style="display:grid; grid-template-columns: 300px 1fr; gap:25px; background:#f5f5f5; padding:20px; border-radius:12px">
+                        <div>
+                            <p style="font-size:0.9rem; color:#666">1. 上傳測量照片</p>
+                            <button class="btn btn-sm" style="width:100%" onclick="document.getElementById('measure-input').click()">選擇檔案</button>
+                            <input type="file" id="measure-input" style="display:none" onchange="window.ProcurementModule.handleFile(event)">
+                            <div style="margin-top:20px">
+                                <p style="font-size:0.9rem; color:#666">2. 設定基準物寬度 (cm)</p>
+                                <input type="number" id="ref-w" class="form-control" value="${p.custom_box_positions ? JSON.parse(p.custom_box_positions).refWidth : 10}">
+                                <button class="btn btn-sm btn-primary" style="width:100%; margin-top:10px" id="btn-apply-measure">建立比例尺</button>
+                            </div>
+                            <input type="hidden" id="proc-image-url" value="${p.image_url || ''}">
+                        </div>
+                        <div style="background:white; border-radius:8px; display:flex; align-items:center; justify-content:center; min-height:400px; border:2px dashed #ddd; overflow:auto">
+                            <canvas id="measure-canvas" style="max-width:100%"></canvas>
+                            ${p.image_url ? '' : '<p id="canvas-msg" style="color:#999">請先上傳照片以開始測量</p>'}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 匯率工具區域 -->
+            <div class="exchange-section" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px">
+                <!-- 左側：計算機 -->
+                <div class="card">
+                    <div class="card-body">
+                        <h4 style="color:var(--primary); margin-bottom:15px"><i class="fas fa-calculator"></i> 匯率轉換計算機</h4>
+                        <div class="calc-inputs" id="proc-calc-inputs" style="display:flex; flex-direction:column; gap:8px; margin-bottom:15px">
+                            <div class="calc-input-group" style="display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid #e5e7eb; border-radius:8px; background:#fff">
+                                <span class="calc-input-label" style="width:50px; font-weight:600; color:#666">NTD</span>
+                                <input type="number" id="calc-ntd" class="calc-field" style="flex:1; border:none; font-size:16px; outline:none" placeholder="0" onfocus="window.ProcurementModule.setSourceField(this)" oninput="window.ProcurementModule.syncCalculations(this)">
+                            </div>
+                            <div class="calc-input-group" style="display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid #e5e7eb; border-radius:8px">
+                                <span class="calc-input-label" style="width:50px; font-weight:600; color:#666">CNY</span>
+                                <input type="number" id="calc-cny" class="calc-field" style="flex:1; border:none; font-size:16px; outline:none" placeholder="0" onfocus="window.ProcurementModule.setSourceField(this)" oninput="window.ProcurementModule.syncCalculations(this)">
+                            </div>
+                            <div class="calc-input-group" style="display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid #e5e7eb; border-radius:8px">
+                                <span class="calc-input-label" style="width:50px; font-weight:600; color:#666">HKD</span>
+                                <input type="number" id="calc-hkd" class="calc-field" style="flex:1; border:none; font-size:16px; outline:none" placeholder="0" onfocus="window.ProcurementModule.setSourceField(this)" oninput="window.ProcurementModule.syncCalculations(this)">
+                            </div>
+                            <div class="calc-input-group" style="display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid #e5e7eb; border-radius:8px">
+                                <span class="calc-input-label" style="width:50px; font-weight:600; color:#666">USD</span>
+                                <input type="number" id="calc-usd" class="calc-field" style="flex:1; border:none; font-size:16px; outline:none" placeholder="0" onfocus="window.ProcurementModule.setSourceField(this)" oninput="window.ProcurementModule.syncCalculations(this)">
+                            </div>
+                            <div class="calc-input-group" style="display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid #d95f2e; border-radius:8px; background:#fffcfb">
+                                <span class="calc-input-label" style="width:50px; font-weight:600; color:#d95f2e">CALC</span>
+                                <input type="text" id="calc-expression-display" class="calc-field" style="flex:1; border:none; font-size:16px; outline:none; color:#d95f2e; background:transparent" placeholder="0" readonly>
+                            </div>
+                        </div>
+                        <div class="calc-keypad" id="calc-keypad" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px">
+                            <div class="calc-btn op" data-key="C" style="padding:12px; text-align:center; background:#f5f5f5; border-radius:8px; cursor:pointer; font-weight:600">C</div>
+                            <div class="calc-btn op" data-key="/" style="padding:12px; text-align:center; background:#f5f5f5; border-radius:8px; cursor:pointer; font-weight:600">/</div>
+                            <div class="calc-btn op" data-key="X" style="padding:12px; text-align:center; background:#f5f5f5; border-radius:8px; cursor:pointer; font-weight:600">×</div>
+                            <div class="calc-btn op" data-key="back" style="padding:12px; text-align:center; background:#f5f5f5; border-radius:8px; cursor:pointer; font-weight:600">⌫</div>
+                            <div class="calc-btn" data-key="7" style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">7</div>
+                            <div class="calc-btn" data-key="8" style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">8</div>
+                            <div class="calc-btn" data-key="9" style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">9</div>
+                            <div class="calc-btn op" data-key="-" style="padding:12px; text-align:center; background:#f5f5f5; border-radius:8px; cursor:pointer; font-weight:600">-</div>
+                            <div class="calc-btn" data-key="4" style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">4</div>
+                            <div class="calc-btn" data-key="5" style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">5</div>
+                            <div class="calc-btn" data-key="6" style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">6</div>
+                            <div class="calc-btn op" data-key="+" style="padding:12px; text-align:center; background:#f5f5f5; border-radius:8px; cursor:pointer; font-weight:600">+</div>
+                            <div class="calc-btn" data-key="1" style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">1</div>
+                            <div class="calc-btn" data-key="2" style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">2</div>
+                            <div class="calc-btn" data-key="3" style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">3</div>
+                            <div class="calc-btn equal" data-key="=" style="padding:12px; text-align:center; background:var(--primary); color:#fff; border-radius:8px; cursor:pointer; font-weight:600; grid-row: span 2">=</div>
+                            <div class="calc-btn op" data-key="%" style="padding:12px; text-align:center; background:#f5f5f5; border-radius:8px; cursor:pointer; font-weight:600">%</div>
+                            <div class="calc-btn" data-key="0" style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">0</div>
+                            <div class="calc-btn" data-key="." style="padding:12px; text-align:center; background:#fff; border:1px solid #eee; border-radius:8px; cursor:pointer">.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：即時匯率 -->
+                <div class="card">
+                    <div class="card-body">
+                        <h4 style="color:var(--primary); margin-bottom:15px"><i class="fas fa-chart-line"></i> 即時匯率顯示</h4>
+                        <table class="rate-table" style="width:100%; border-collapse:collapse">
+                            <thead>
+                                <tr style="border-bottom:2px solid #eee">
+                                    <th style="text-align:left; padding:10px 0; color:#666">幣別</th>
+                                    <th style="text-align:right; padding:10px 0; color:#666">本行買入</th>
+                                    <th style="text-align:right; padding:10px 0; color:#666">本行賣出</th>
+                                </tr>
+                            </thead>
+                            <tbody id="proc-rates-body">
+                                <tr>
+                                    <td colspan="3" style="text-align: center; padding: 40px; color: #94a3b8;">
+                                        <i class="fas fa-spinner fa-spin" style="margin-bottom: 8px;"></i><br>
+                                        正在獲取台銀數據...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div id="proc-rate-update-time" style="text-align:right; font-size:11px; color:#999; margin-top:10px"></div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+
+
+        if (p.image_url) {
+            this.initCanvas(p.image_url, p.custom_box_positions);
+        }
+
+        // Initialize calculator source field (fix for detached DOM elements)
+        const calcNtd = document.getElementById('calc-ntd');
+        if (calcNtd) {
+            this.setSourceField(calcNtd);
+            this.calcExpression = ''; // Reset expression
+            const display = document.getElementById('calc-expression-display');
+            if (display) display.value = '0';
+        }
+
+        // Initialize exchange tool
+        this.initExchangeTool();
+    },
+
+    renderPricingBlocks(blocks = []) {
+        const types = [
+            { id: 'blank_sample', label: '空白樣品' },
+            { id: 'proofing', label: '打樣' },
+            { id: 'bulk', label: '大宗採購' }
+        ];
+
+        return types.map(t => {
+            const b = blocks.find(x => x.type === t.id) || {};
+            return `
+                <div class="pricing-block" style="background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; padding:15px; margin-bottom:10px">
+                    <h5>${t.label}</h5>
+                    <div style="display:grid; grid-template-columns:100px 100px 100px 100px; gap:15px; margin-top:10px">
+                        <div class="form-group"><label>單價</label><input class="form-control block-price" data-type="${t.id}" value="${b.price_amount || ''}" type="number"></div>
+                        <div class="form-group"><label>交期 (天)</label><input class="form-control block-days" data-type="${t.id}" value="${b.lead_time_days || ''}" type="number"></div>
+                        <div class="form-group"><label>起訂量</label><input class="form-control block-min" data-type="${t.id}" value="${b.min_qty || ''}" type="number"></div>
+                        <div class="form-group"><label>最大量</label><input class="form-control block-max" data-type="${t.id}" value="${b.max_qty || ''}" type="number"></div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    },
+
+    renderTierRows(tiers = [], defaultLeadDays = '') {
+        if (!tiers || tiers.length === 0) {
+            return '<div id="no-tiers-msg" style="text-align:center; color:#999; padding:10px">尚無階梯定價</div>';
+        }
+        const basePrice = tiers[0]?.discount_price_amount || 0;
+        return tiers.map((t, i) => {
+            const discountPct = (basePrice > 0 && t.discount_price_amount) ? Math.round((basePrice - t.discount_price_amount) / basePrice * 100) : 0;
+            return `
+            <div class="tier-row" style="display:grid; grid-template-columns:1fr 1fr 80px 1fr 1fr 40px; gap:8px; margin-bottom:8px; align-items:center">
+                <input class="form-control tier-min" value="${t.min_qty || ''}" placeholder="最小" type="number" style="padding:8px; text-align:center">
+                <input class="form-control tier-max" value="${t.max_qty || ''}" placeholder="最大" type="number" style="padding:8px; text-align:center">
+                <input class="form-control tier-discount" value="${discountPct}" style="padding:8px; text-align:center; background:#f5f5f5" readonly>
+                <input class="form-control tier-price" value="${t.discount_price_amount || ''}" placeholder="單價" type="number" style="padding:8px; text-align:center" onchange="window.ProcurementModule.recalcTierDiscount()">
+                <input class="form-control tier-days" value="${t.lead_time_days || defaultLeadDays}" placeholder="天數" type="number" style="padding:8px; text-align:center">
+                <button class="btn btn-sm" onclick="this.parentElement.remove()" style="padding:6px; color:#ef4444"><i class="fas fa-trash-alt"></i></button>
+            </div>
+        `;
+        }).join('');
+    },
+
+    addTierRow() {
+        const container = document.getElementById('proc-tiers-container');
+        const noMsg = document.getElementById('no-tiers-msg');
+        if (noMsg) noMsg.remove();
+
+        const div = document.createElement('div');
+        div.className = 'tier-row';
+        div.style.cssText = 'display:grid; grid-template-columns:1fr 1fr 80px 1fr 1fr 40px; gap:8px; margin-bottom:8px; align-items:center';
+        div.innerHTML = `
+            <input class="form-control tier-min" placeholder="最小" type="number" style="padding:8px; text-align:center">
+            <input class="form-control tier-max" placeholder="最大" type="number" style="padding:8px; text-align:center">
+            <input class="form-control tier-discount" value="0" style="padding:8px; text-align:center; background:#f5f5f5" readonly>
+            <input class="form-control tier-price" placeholder="單價" type="number" style="padding:8px; text-align:center" onchange="window.ProcurementModule.recalcTierDiscount()">
+            <input class="form-control tier-days" placeholder="天數" type="number" style="padding:8px; text-align:center">
+            <button class="btn btn-sm" onclick="this.parentElement.remove()" style="padding:6px; color:#ef4444"><i class="fas fa-trash-alt"></i></button>
+        `;
+        container.appendChild(div);
+    },
+
+    recalcTierDiscount() {
+        const rows = document.querySelectorAll('.tier-row');
+        if (rows.length === 0) return;
+        const basePrice = parseFloat(rows[0].querySelector('.tier-price')?.value) || 0;
+        rows.forEach(row => {
+            const priceInput = row.querySelector('.tier-price');
+            const discountInput = row.querySelector('.tier-discount');
+            if (priceInput && discountInput) {
+                const price = parseFloat(priceInput.value) || 0;
+                const pct = basePrice > 0 ? Math.round((basePrice - price) / basePrice * 100) : 0;
+                discountInput.value = pct;
+            }
+        });
+    },
+
+    async handleFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            document.getElementById('proc-image-url').value = event.target.result;
+            this.initCanvas(event.target.result);
+        };
+        reader.readAsDataURL(file);
+    },
+
+    initCanvas(url, positions) {
+        const canvas = document.getElementById('measure-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        img.onload = () => {
+            canvas.width = 600;
+            canvas.height = (img.height / img.width) * 600;
+            ctx.drawImage(img, 0, 0, 600, canvas.height);
+            const msg = document.getElementById('canvas-msg');
+            if (msg) msg.style.display = 'none';
+        };
+        img.src = url;
+    },
+
+    // =====================
+    // Exchange Rate Tool
+    // =====================
+    async initExchangeTool() {
+        this.sourceField = document.getElementById('calc-cny');
+        this.exchangeRatesData = null;
+        this.calcExpression = '';
+
+        await this.syncBOTRates();
+        this.initKeypadListeners();
+
+        // Auto-refresh rates every 5 mins
+        this.rateRefreshInterval = setInterval(() => this.syncBOTRates(), 5 * 60 * 1000);
+    },
+
+    async syncBOTRates() {
+        try {
+            const res = await fetch('/api/exchange-rates');
+            const data = await res.json();
+
+            const rates = data.rates || [];
+            const timestamp = data.lastUpdate || data.timestamp || Date.now();
+
+            this.exchangeRatesData = rates;
+            this.renderRatesTable(rates);
+
+            const timeEl = document.getElementById('proc-rate-update-time');
+            if (timeEl && timestamp) {
+                const date = new Date(timestamp);
+                if (!isNaN(date.getTime())) {
+                    timeEl.textContent = `最後更新：${date.toLocaleString()}`;
+                } else {
+                    timeEl.textContent = `最後更新：(更新中)`;
+                }
+            }
+        } catch (e) {
+            console.error('Failed to sync rates:', e);
+            const fallbackRates = [
+                { currency: 'USD', buy: '31.52', sell: '31.62' },
+                { currency: 'CNY', buy: '4.43', sell: '4.53' },
+                { currency: 'HKD', buy: '4.01', sell: '4.06' },
+                { currency: 'JPY', buy: '0.21', sell: '0.22' },
+                { currency: 'EUR', buy: '34.20', sell: '34.60' }
+            ];
+            this.exchangeRatesData = fallbackRates;
+            this.renderRatesTable(fallbackRates);
+
+            const timeEl = document.getElementById('proc-rate-update-time');
+            if (timeEl) timeEl.textContent = '最後更新：(備用數據)';
+        }
+    },
+
+    renderRatesTable(rates) {
+        const tbody = document.getElementById('proc-rates-body');
+        if (!tbody) return;
+
+        const currencyMap = [
+            { keywords: ['美金', 'USD'], label: '美金 (USD)' },
+            { keywords: ['人民幣', 'CNY'], label: '人民幣 (CNY)' },
+            { keywords: ['港幣', 'HKD'], label: '港幣 (HKD)' },
+            { keywords: ['歐元', 'EUR'], label: '歐元 (EUR)' },
+            { keywords: ['日圓', 'JPY'], label: '日圓 (JPY)' }
+        ];
+
+        tbody.innerHTML = currencyMap.map(c => {
+            const rate = rates.find(r => {
+                const rName = (r.currency || '').toUpperCase();
+                return c.keywords.some(kw => rName.includes(kw.toUpperCase()));
+            });
+
+            if (!rate) return `<tr><td>${c.label}</td><td colspan="2" style="text-align:center;color:#ccc">-</td></tr>`;
+
+            const buyVal = (typeof rate.buy === 'number') ? rate.buy.toFixed(4) : (parseFloat(rate.buy) || 0).toFixed(4);
+            const sellVal = (typeof rate.sell === 'number') ? rate.sell.toFixed(4) : (parseFloat(rate.sell) || 0).toFixed(4);
+
+            return `
+                <tr style="border-bottom:1px solid #eee">
+                    <td style="padding:12px 0">${c.label}</td>
+                    <td style="text-align: right; padding:12px 0; font-weight: 500;">${buyVal}</td>
+                    <td style="text-align: right; padding:12px 0; font-weight: 500;">${sellVal}</td>
+                </tr>
+            `;
+        }).join('');
+    },
+
+    setSourceField(el) {
+        this.sourceField = el;
+        document.querySelectorAll('.calc-input-group').forEach(group => {
+            group.style.background = '#fff';
+            group.style.borderColor = '#e5e7eb';
+        });
+        if (el.parentElement) {
+            el.parentElement.style.background = '#e3f2fd';
+            el.parentElement.style.borderColor = '#2196F3';
+        }
+    },
+
+    syncCalculations(source) {
+        if (!this.exchangeRatesData || !source) return;
+
+        const val = parseFloat(source.value) || 0;
+
+        // Update active class on input groups
+        document.querySelectorAll('.calc-input-group').forEach(group => {
+            group.style.background = '#fff';
+            group.style.borderColor = '#e5e7eb';
+        });
+        if (source.parentElement) {
+            source.parentElement.style.background = '#e3f2fd';
+            source.parentElement.style.borderColor = '#2196F3';
+        }
+
+        const rates = {};
+        this.exchangeRatesData.forEach(r => {
+            const cName = (r.currency || '').toUpperCase();
+            const sell = typeof r.sell === 'number' ? r.sell : parseFloat(r.sell);
+
+            if (cName.includes('USD') || cName.includes('美金')) rates.USD = sell;
+            if (cName.includes('CNY') || cName.includes('人民幣')) rates.CNY = sell;
+            if (cName.includes('HKD') || cName.includes('港幣')) rates.HKD = sell;
+        });
+
+        // Mapping relative to NTD
+        const toNTD = {
+            'calc-ntd': 1,
+            'calc-cny': rates.CNY || 4.5,
+            'calc-usd': rates.USD || 32.5,
+            'calc-hkd': rates.HKD || 4.1
+        };
+
+        const ntdValue = val * toNTD[source.id];
+
+        const fields = ['calc-ntd', 'calc-cny', 'calc-usd', 'calc-hkd'];
+        fields.forEach(f => {
+            if (f === source.id) return; // Skip source field
+            const el = document.getElementById(f);
+            if (el && toNTD[f]) {
+                el.value = (ntdValue / toNTD[f]).toFixed(2);
+            }
+        });
+    },
+
+    initKeypadListeners() {
+        const keypad = document.getElementById('calc-keypad');
+        if (!keypad) return;
+
+        keypad.querySelectorAll('.calc-btn').forEach(btn => {
+            btn.onclick = () => {
+                const key = btn.dataset.key;
+                this.handleCalcKey(key);
+            };
+        });
+    },
+
+    handleCalcKey(key) {
+        const display = document.getElementById('calc-expression-display');
+        if (!display) return;
+
+        if (key === 'C') {
+            this.calcExpression = '';
+            display.value = '0';
+        } else if (key === 'back') {
+            this.calcExpression = this.calcExpression.slice(0, -1);
+            display.value = this.calcExpression || '0';
+        } else if (key === '=') {
+            try {
+                let expr = this.calcExpression.replace(/X/g, '*').replace(/×/g, '*');
+                const result = eval(expr);
+                display.value = result;
+                this.calcExpression = String(result);
+
+                // Push result to source field
+                if (this.sourceField) {
+                    this.sourceField.value = result;
+                    this.syncCalculations(this.sourceField);
+                }
+            } catch (e) {
+                display.value = 'Error';
+            }
+        } else if (key === '%') {
+            try {
+                const result = parseFloat(this.calcExpression) / 100;
+                display.value = result;
+                this.calcExpression = String(result);
+                if (this.sourceField) {
+                    this.sourceField.value = result;
+                    this.syncCalculations(this.sourceField);
+                }
+            } catch (e) {
+                display.value = 'Error';
+            }
+        } else {
+            this.calcExpression += key;
+            display.value = this.calcExpression;
+            // 如果輸入的是純數字(無運算符)，即時更新欄位
+            if (this.sourceField && !/[+\-X\/]/.test(this.calcExpression)) {
+                this.sourceField.value = this.calcExpression;
+                this.syncCalculations(this.sourceField);
+            }
+        }
+    },
+
+    async save(id, app) {
+        const data = {
+            name: document.getElementById('proc-name').value,
+            intro: document.getElementById('proc-intro').value,
+            description: document.getElementById('proc-desc').value,
+            image_url: document.getElementById('proc-image-url').value,
+            spec: {
+                material: document.getElementById('proc-spec-material').value,
+                size: document.getElementById('proc-spec-size').value,
+                weight: document.getElementById('proc-spec-weight').value,
+                packaging: document.getElementById('proc-spec-packaging').value
+            },
+            pricing_blocks: Array.from(document.querySelectorAll('.pricing-block')).map(el => ({
+                type: el.querySelector('.block-price').dataset.type,
+                price_amount: parseFloat(el.querySelector('.block-price').value) || 0,
+                lead_time_days: parseInt(el.querySelector('.block-days').value) || 0,
+                min_qty: parseInt(el.querySelector('.block-min').value) || 0,
+                max_qty: parseInt(el.querySelector('.block-max')?.value) || 0
+            })),
+            mass_tiers: Array.from(document.querySelectorAll('.tier-row')).map(el => ({
+                min_qty: parseInt(el.querySelector('.tier-min')?.value) || 0,
+                max_qty: parseInt(el.querySelector('.tier-max')?.value) || 0,
+                discount_price_amount: parseFloat(el.querySelector('.tier-price')?.value) || 0,
+                lead_time_days: parseInt(el.querySelector('.tier-days')?.value) || 0
+            })),
+            custom_box_positions: JSON.stringify({
+                refWidth: parseFloat(document.getElementById('ref-w').value) || 10
+            })
+        };
+
+        try {
+            await API.put(`/api/procurement-products/${id}`, data);
+            alert('儲存成功');
+            app.navigate('procurement-products');
+        } catch (e) {
+            alert('儲存失敗: ' + e.message);
+        }
+    },
+
+    async publish(id, app) {
+        if (!confirm('發布後此商品將在「一般商品管理」中可見，並更新至上架狀態。是否繼續？')) return;
+        try {
+            const res = await API.post(`/api/procurement-products/${id}/publish`);
+            const data = await res.json();
+            if (data.success) {
+                alert('發布完成！');
+                app.navigate('products');
+            } else {
+                alert('發布失敗: ' + (data.error || '未定義錯誤'));
+            }
+        } catch (e) {
+            alert('連線失敗: ' + e.message);
+        }
+    }
+};
+
+// Expose to window for onclick handlers
+window.ProcurementModule = ProcurementModule;

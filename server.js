@@ -15,6 +15,9 @@ const procurementRouter = require('./routes/procurement');
 const importRouter = require('./routes/import');
 const statsRouter = require('./routes/stats');
 const vendorRouter = require('./routes/vendors');
+const memberRouter = require('./routes/members');
+const orderRouter = require('./routes/orders');
+const dashboardRouter = require('./routes/dashboard');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -43,7 +46,71 @@ app.use('/api/rulesets', rulesetRouter);
 app.use('/api/procurement-products', procurementRouter);
 app.use('/api/import', importRouter);
 app.use('/api/stats', statsRouter);
-app.use('/api/supply-chain', vendorRouter);
+app.use('/api/work-orders', vendorRouter);
+app.use('/api/logistics', vendorRouter);
+app.use('/api/members', memberRouter);
+app.use('/api/orders', orderRouter);
+app.use('/api/dashboard', dashboardRouter);
+
+app.get('/api/exchange-rates', (req, res) => {
+    const fallbackRates = [
+        { currency: 'USD', buy: '31.52', sell: '31.62' },
+        { currency: 'CNY', buy: '4.43', sell: '4.53' },
+        { currency: 'HKD', buy: '4.01', sell: '4.06' },
+        { currency: 'JPY', buy: '0.21', sell: '0.22' },
+        { currency: 'EUR', buy: '34.20', sell: '34.60' }
+    ];
+
+    const request = require('https').get('https://rate.bot.com.tw/xrt?Lang=zh-TW', (response) => {
+        let html = '';
+        response.on('data', (chunk) => html += chunk);
+        response.on('end', () => {
+            try {
+                const rates = [];
+                const targets = ['USD', 'CNY', 'HKD', 'JPY', 'EUR'];
+
+                targets.forEach(currency => {
+                    const idx = html.indexOf(currency);
+                    if (idx === -1) return;
+
+                    const chunk = html.substring(idx, idx + 1500);
+                    let sell = '-';
+                    let buy = '-';
+
+                    const spotSellMatch = chunk.match(/data-table="本行即期賣出"[^>]*>([^<]+)</);
+                    const spotBuyMatch = chunk.match(/data-table="本行即期買入"[^>]*>([^<]+)</);
+
+                    if (spotSellMatch && spotSellMatch[1].trim() !== '-') {
+                        sell = spotSellMatch[1].trim();
+                        buy = spotBuyMatch ? spotBuyMatch[1].trim() : '-';
+                    } else {
+                        const cashSellMatch = chunk.match(/data-table="本行現金賣出"[^>]*>([^<]+)</);
+                        const cashBuyMatch = chunk.match(/data-table="本行現金買入"[^>]*>([^<]+)</);
+                        if (cashSellMatch && cashSellMatch[1].trim() !== '-') {
+                            sell = cashSellMatch[1].trim();
+                            buy = cashBuyMatch ? cashBuyMatch[1].trim() : '-';
+                        }
+                    }
+
+                    if (sell !== '-') {
+                        rates.push({ currency, buy, sell });
+                    }
+                });
+
+                if (rates.length === 0) throw new Error('No rates parsed');
+                res.json({ rates, lastUpdate: new Date().toISOString() });
+            } catch (e) {
+                console.error('Rate parse error:', e.message);
+                res.json({ rates: fallbackRates, lastUpdate: new Date().toISOString() });
+            }
+        });
+    });
+
+    request.on('error', (e) => {
+        console.error('Rate fetch failed:', e.message);
+        res.json({ rates: fallbackRates, lastUpdate: new Date().toISOString() });
+    });
+});
 
 // Legacy / Assets Uploads (Keep in main for specialized multer needs if any)
 app.post('/api/design/upload-asset', upload.fields([{ name: 'logo', maxCount: 1 }, { name: 'logo_text', maxCount: 1 }]), (req, res) => {
