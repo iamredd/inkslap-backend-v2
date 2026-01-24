@@ -20,34 +20,145 @@ export const ProductModule = {
                         <i class="fas fa-plus"></i> 新增商品
                     </button>
                 </div>
-                <!-- Filters here ... -->
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>商品代碼</th>
-                            <th>標題</th>
-                            <th>類別</th>
-                            <th>狀態</th>
-                            <th>更新時間</th>
-                            <th>操作</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${products.map(p => `
+                
+                <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:20px; background:#fff; padding:15px; border-radius:8px; border:1px solid #e5e7eb">
+                    <div class="form-group" style="flex:2">
+                        <label>關鍵字搜尋</label>
+                        <input type="text" id="filter-keyword" class="form-control" placeholder="商品名稱、ID、描述..." value="${app.productFilters.keyword}">
+                    </div>
+                    <div class="form-group" style="flex:1">
+                        <label>商品分類</label>
+                        <select id="filter-category" class="form-control">
+                            <option value="">全部類別</option>
+                            ${app.categoryMap.map(cat => `
+                                <option value="${cat.id}" ${app.productFilters.category_id === cat.id ? 'selected' : ''}>${cat.label_zh} (${cat.id})</option>
+                            `).join('')}
+                        </select>
+                    </div>
+                    <div class="form-group" style="flex:1">
+                        <label>開始日期</label>
+                        <input type="date" id="filter-date-start" class="form-control" value="${app.productFilters.date_start}">
+                    </div>
+                    <div class="form-group" style="flex:1">
+                        <label>結束日期</label>
+                        <input type="date" id="filter-date-end" class="form-control" value="${app.productFilters.date_end}">
+                    </div>
+                    <div class="form-group" style="flex:1">
+                        <label>規格(顏色)</label>
+                        <input type="text" id="filter-color" class="form-control" placeholder="例如: 紅色" value="${app.productFilters.color}">
+                    </div>
+                    <div class="form-group">
+                        <button class="btn btn-primary" onclick="window.ProductModule.applyProductFilters(app)">篩選</button>
+                        <button class="btn" onclick="window.ProductModule.resetProductFilters(app)">重設</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <table class="data-table">
+                        <thead>
                             <tr>
-                                <td>${p.product_code || p.id}</td>
-                                <td>${p.title}</td>
-                                <td>${p.category_id}</td>
-                                <td><span class="badge badge-${p.status}">${p.status}</span></td>
-                                <td>${new Date(p.updated_at).toLocaleString()}</td>
-                                <td>
-                                    <button class="btn btn-sm" onclick="app.navigate('product-edit', {id: '${p.id}'})">編輯</button>
-                                </td>
+                                <th class="sortable ${app.productSort.field === 'id' ? 'active' : ''}" onclick="window.ProductModule.sortProducts(app, 'id')">
+                                    ID / SKU <i class="fas fa-sort${app.productSort.field === 'id' ? (app.productSort.order === 'ASC' ? '-up' : '-down') : ''}"></i>
+                                </th>
+                                <th class="sortable ${app.productSort.field === 'title' ? 'active' : ''}" onclick="window.ProductModule.sortProducts(app, 'title')">
+                                    商品名稱 <i class="fas fa-sort${app.productSort.field === 'title' ? (app.productSort.order === 'ASC' ? '-up' : '-down') : ''}"></i>
+                                </th>
+                                <th>狀態</th>
+                                <th class="sortable ${app.productSort.field === 'created_at' ? 'active' : ''}" onclick="window.ProductModule.sortProducts(app, 'created_at')">
+                                    加入時間 <i class="fas fa-sort${app.productSort.field === 'created_at' ? (app.productSort.order === 'ASC' ? '-up' : '-down') : ''}"></i>
+                                </th>
+                                <th>操作</th>
                             </tr>
-                        `).join('')}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody id="product-list-body">
+                            ${this.renderProductRows(products)}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         `;
+    },
+
+    renderProductRows(products) {
+        if (!products || products.length === 0) {
+            return '<tr><td colspan="5">找不到匹配的商品</td></tr>';
+        }
+
+        return products.map(p => `
+            <tr>
+                <td>
+                    <div style="font-weight:600">${p.product_code || p.id}</div>
+                    <div style="font-size:0.8rem; color:var(--text-muted)">CAT: ${p.category_id || '-'}</div>
+                </td>
+                <td>
+                    <div>${p.title}</div>
+                    <div style="font-size:0.8rem; color:var(--text-muted)">${p.subtitle || ''}</div>
+                </td>
+                <td>
+                    <span class="status-badge status-${p.status}">${this.getStatusLabel(p.status)}</span>
+                </td>
+                <td>${new Date(p.created_at).toLocaleDateString()}</td>
+                <td>
+                    <button class="btn" style="color:var(--primary)" onclick="app.navigate('product-edit', {id: '${p.id}'})">
+                        <i class="fas fa-edit"></i> 編輯
+                    </button>
+                    <button class="btn" style="color:var(--danger)" onclick="window.ProductModule.deleteProduct('${p.id}', app)">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    },
+
+    async applyProductFilters(app) {
+        app.productFilters = {
+            keyword: document.getElementById('filter-keyword').value,
+            category_id: document.getElementById('filter-category').value,
+            date_start: document.getElementById('filter-date-start').value,
+            date_end: document.getElementById('filter-date-end').value,
+            color: document.getElementById('filter-color').value,
+            spec: ''
+        };
+        const products = await this.listProducts(app.productFilters, app.productSort);
+        const tbody = document.getElementById('product-list-body');
+        if (tbody) tbody.innerHTML = this.renderProductRows(products);
+    },
+
+    async resetProductFilters(app) {
+        app.productFilters = { keyword: '', category_id: '', date_start: '', date_end: '', color: '', spec: '' };
+        document.getElementById('filter-keyword').value = '';
+        document.getElementById('filter-category').value = '';
+        document.getElementById('filter-date-start').value = '';
+        document.getElementById('filter-date-end').value = '';
+        document.getElementById('filter-color').value = '';
+
+        const products = await this.listProducts(app.productFilters, app.productSort);
+        const tbody = document.getElementById('product-list-body');
+        if (tbody) tbody.innerHTML = this.renderProductRows(products);
+    },
+
+    async sortProducts(app, field) {
+        if (app.productSort.field === field) {
+            app.productSort.order = app.productSort.order === 'ASC' ? 'DESC' : 'ASC';
+        } else {
+            app.productSort.field = field;
+            app.productSort.order = 'DESC';
+        }
+        app.renderProductList();
+    },
+
+    getStatusLabel(status) {
+        const labels = { active: '已發布', draft: '草稿', archived: '已封存' };
+        return labels[status] || status;
+    },
+
+    async deleteProduct(id, app) {
+        if (!confirm(`確定要刪除商品 ${id}？此操作無法復原。`)) return;
+        try {
+            await API.delete(`/api/products/${id}`);
+            app.renderProductList();
+        } catch (e) {
+            alert('刪除失敗');
+        }
     }
 };
