@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "chronicle": "nodemon dev-server.js",
     "reset": "rm -f ./inkslap.db && nodemon server.js",
     "backup": "cp ./inkslap.db ./inkslap.db.backup.$(date +%Y%m%d_%H%M%S)",
     "restore": "cp ./inkslap.db.backup.* ./inkslap.db 2>/dev/null || echo 'No backup found'",
