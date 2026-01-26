@@ -570,7 +570,7 @@ db.serialize(() => {
         code TEXT NOT NULL UNIQUE,
         name TEXT NOT NULL,
         series TEXT,
-        status TEXT DEFAULT 'draft' CHECK(status IN ('draft', 'active', 'archived')),
+        status TEXT DEFAULT 'draft',
         image_url TEXT,
         spec_material TEXT,
         spec_size TEXT,

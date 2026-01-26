@@ -9,7 +9,8 @@ exports.getAllProducts = (req, res) => {
         date_end,
         keyword,
         color,
-        spec
+        spec,
+        status
     } = req.query;
 
     let query = `SELECT * FROM products WHERE 1=1`;
@@ -28,6 +29,11 @@ exports.getAllProducts = (req, res) => {
     if (date_end) {
         query += ` AND created_at <= ?`;
         params.push(date_end + ' 23:59:59');
+    }
+
+    if (status) {
+        query += ` AND status = ?`;
+        params.push(status);
     }
 
     if (keyword) {
@@ -115,7 +121,8 @@ exports.updateProduct = (req, res) => {
 
 exports.updateUiConfig = (req, res) => {
     const productId = req.params.id;
-    let uiConfig = req.body;
+    let uiConfig = req.body.product_ui_config || req.body;
+    let subtitle = req.body.subtitle;
     let userId = req.user?.id || null;
 
     db.get(`SELECT product_code FROM products WHERE id = ?`, [productId], (err, product) => {
@@ -126,45 +133,52 @@ exports.updateUiConfig = (req, res) => {
             uiConfig.step0.code = product.product_code || productId;
         }
 
-        const config = JSON.stringify(uiConfig);
+        const configJson = JSON.stringify(uiConfig);
 
-        db.run(`UPDATE products SET product_ui_config = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-            [config, productId],
-            function (updateErr) {
-                if (updateErr) return res.status(500).json({ error: updateErr.message });
+        // Update BOTH ui_config and subtitle if provided
+        let sql = `UPDATE products SET product_ui_config = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`;
+        let params = [configJson, productId];
 
-                db.get(`SELECT COALESCE(MAX(version_number), 0) as max_version FROM product_ui_config_versions WHERE product_id = ?`,
-                    [productId],
-                    (vErr, vRow) => {
-                        if (vErr) return res.json({ success: true, ui_config: uiConfig, version_created: false });
+        if (subtitle !== undefined) {
+            sql = `UPDATE products SET product_ui_config = ?, subtitle = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`;
+            params = [configJson, subtitle, productId];
+        }
 
-                        const nextVersion = (vRow?.max_version || 0) + 1;
-                        const versionId = `VER-${productId}-${nextVersion}`;
+        db.run(sql, params, function (updateErr) {
+            if (updateErr) return res.status(500).json({ error: updateErr.message });
 
-                        db.run(
-                            `INSERT INTO product_ui_config_versions (id, product_id, version_number, ui_config, created_by) VALUES (?, ?, ?, ?, ?)`,
-                            [versionId, productId, nextVersion, config, userId],
-                            (insertErr) => {
-                                if (insertErr) return res.json({ success: true, ui_config: uiConfig, version_created: false });
+            db.get(`SELECT COALESCE(MAX(version_number), 0) as max_version FROM product_ui_config_versions WHERE product_id = ?`,
+                [productId],
+                (vErr, vRow) => {
+                    if (vErr) return res.json({ success: true, ui_config: uiConfig, version_created: false });
 
-                                db.run(
-                                    `DELETE FROM product_ui_config_versions 
+                    const nextVersion = (vRow?.max_version || 0) + 1;
+                    const versionId = `VER-${productId}-${nextVersion}`;
+
+                    db.run(
+                        `INSERT INTO product_ui_config_versions (id, product_id, version_number, ui_config, created_by) VALUES (?, ?, ?, ?, ?)`,
+                        [versionId, productId, nextVersion, config, userId],
+                        (insertErr) => {
+                            if (insertErr) return res.json({ success: true, ui_config: uiConfig, version_created: false });
+
+                            db.run(
+                                `DELETE FROM product_ui_config_versions 
                                      WHERE product_id = ? AND version_name IS NULL 
                                      AND id NOT IN (
                                          SELECT id FROM product_ui_config_versions 
                                          WHERE product_id = ? AND version_name IS NULL 
                                          ORDER BY version_number DESC LIMIT 10
                                      )`,
-                                    [productId, productId],
-                                    () => {
-                                        res.json({ success: true, ui_config: uiConfig, version_created: true, version_number: nextVersion });
-                                    }
-                                );
-                            }
-                        );
-                    }
-                );
-            }
+                                [productId, productId],
+                                () => {
+                                    res.json({ success: true, ui_config: uiConfig, version_created: true, version_number: nextVersion });
+                                }
+                            );
+                        }
+                    );
+                }
+            );
+        }
         );
     });
 };

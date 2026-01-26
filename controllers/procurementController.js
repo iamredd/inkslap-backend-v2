@@ -10,6 +10,44 @@ function generate12CharCode() {
     }
     return code;
 }
+// Helper to sync to Listing Management
+function syncToProductListing(procProductId, callback) {
+    db.get(`SELECT * FROM procurement_products WHERE id = ?`, [procProductId], (err, procProduct) => {
+        if (err || !procProduct) return callback && callback(err || new Error('Product not found'));
+
+        db.get(`SELECT id FROM products WHERE procurement_product_id = ?`, [procProductId], (err, existing) => {
+            if (err) return callback && callback(err);
+
+            const productId = existing ? existing.id : `P-${Date.now().toString().slice(-8)}`;
+            const action = existing ? 'UPDATE' : 'INSERT';
+
+            // Visibility Rule: ONLY 'active' (Published) products stay in Listing Management
+            if (procProduct.status !== 'active') {
+                if (existing) {
+                    // If it was there but now changed to Documented/Editing, REMOVE it
+                    return db.run(`DELETE FROM products WHERE procurement_product_id = ?`, [procProductId], callback);
+                }
+                return callback && callback(null);
+            }
+
+            // If Published ('active'):
+            if (action === 'INSERT') {
+                const sql = `
+                    INSERT INTO products (id, product_code, title, status, procurement_product_id, description, subtitle, created_at)
+                    VALUES (?, ?, ?, 'published', ?, ?, ?, CURRENT_TIMESTAMP)
+                `;
+                db.run(sql, [productId, procProduct.code, procProduct.name, procProductId, procProduct.description || '', procProduct.intro || ''], callback);
+            } else {
+                const sql = `
+                    UPDATE products SET 
+                        title = ?, description = ?, subtitle = ?, status = 'published', updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                `;
+                db.run(sql, [procProduct.name, procProduct.description || '', procProduct.intro || '', productId], callback);
+            }
+        });
+    });
+}
 
 exports.listProcurementProducts = (req, res) => {
     const { q, status, series, page = 1, pageSize = 20 } = req.query;
@@ -113,8 +151,10 @@ exports.createProcurementProduct = (req, res) => {
                         commitAndRespond();
                     }
                 );
-            } else {
-                commitAndRespond();
+                // Sync to listing management
+                syncToProductListing(id, (syncErr) => {
+                    commitAndRespond();
+                });
             }
         });
 
@@ -130,7 +170,7 @@ exports.createProcurementProduct = (req, res) => {
 exports.updateProcurementProduct = (req, res) => {
     const { id } = req.params;
     const {
-        name, intro, description, image_url, spec,
+        name, status, intro, description, image_url, spec,
         custom_box_positions, pricing_blocks, mass_tiers
     } = req.body;
 
@@ -139,13 +179,13 @@ exports.updateProcurementProduct = (req, res) => {
 
         const mainSql = `
             UPDATE procurement_products SET 
-                name = ?, intro = ?, description = ?, image_url = ?, measure_image_url = ?,
+                name = ?, status = ?, intro = ?, description = ?, image_url = ?, measure_image_url = ?,
                 spec_material = ?, spec_size = ?, spec_weight = ?, spec_packaging = ?,
                 custom_box_positions = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         `;
         const mainParams = [
-            name, intro, description, image_url, req.body.measure_image_url,
+            name, status || 'draft', intro, description, image_url, req.body.measure_image_url,
             spec?.material, spec?.size, spec?.weight, spec?.packaging,
             custom_box_positions, id
         ];
@@ -196,7 +236,15 @@ exports.updateProcurementProduct = (req, res) => {
 
                     db.run('COMMIT', (err) => {
                         if (err) return res.status(500).json({ error: err.message });
-                        res.json({ success: true });
+
+                        // Sync to listing management
+                        syncToProductListing(id, (syncErr) => {
+                            if (syncErr) console.error('Sync Error:', syncErr.message);
+                            res.json({
+                                success: true,
+                                sync_error: syncErr ? syncErr.message : null
+                            });
+                        });
                     });
                 });
             });
@@ -242,12 +290,12 @@ exports.publishProcurementProduct = (req, res) => {
                 if (action === 'INSERT') {
                     db.run(`
                         INSERT INTO products (id, product_code, title, status, procurement_product_id, description, subtitle)
-                        VALUES (?, ?, ?, 'active', ?, ?, ?)
+                        VALUES (?, ?, ?, 'published', ?, ?, ?)
                     `, [productId, procProduct.code, procProduct.name, id, procProduct.description, procProduct.intro]);
                 } else {
                     db.run(`
                         UPDATE products SET 
-                            title = ?, description = ?, subtitle = ?, status = 'active'
+                            title = ?, description = ?, subtitle = ?, status = 'published'
                         WHERE id = ?
                     `, [procProduct.name, procProduct.description, procProduct.intro, productId]);
                 }
@@ -257,7 +305,14 @@ exports.publishProcurementProduct = (req, res) => {
 
                 db.run('COMMIT', (err) => {
                     if (err) return res.status(500).json({ error: err.message });
-                    res.json({ success: true, message: 'Published successfully', product_id: productId, product_code: procProduct.code });
+
+                    // Unified sync
+                    syncToProductListing(id, (syncErr) => {
+                        res.json({
+                            success: true,
+                            message: syncErr ? '已發佈，但同步至上架管理時發生錯誤' : '已同步至商品上架管理並發佈'
+                        });
+                    });
                 });
             });
         });

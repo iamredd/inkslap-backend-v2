@@ -1,4 +1,5 @@
 import { API } from '../utils/api.js';
+import { MeasurementModule } from './measurement.js';
 
 export const ProcurementModule = {
     // Module state for exchange tool
@@ -22,6 +23,11 @@ export const ProcurementModule = {
 
     handlePublish(id) {
         if (this.app) this.publish(id, this.app);
+    },
+
+    handleStatusChange(el) {
+        const colors = { active: '#10b981', editing: '#f59e0b', draft: '#6b7280' };
+        el.style.borderColor = colors[el.value] || '#6b7280';
     },
 
     async renderProcurementProducts(app) {
@@ -237,7 +243,11 @@ export const ProcurementModule = {
                     </td>
                     <td onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})"><code>${p.code}</code></td>
                     <td onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})">${p.name}</td>
-                    <td><span class="status-badge status-${p.status}">${p.status === 'draft' ? '草稿' : p.status === 'active' ? '上架中' : '已封存'}</span></td>
+                    <td>
+                        <span class="status-badge" style="background:${p.status === 'active' ? '#10b981' : p.status === 'editing' ? '#f59e0b' : '#6b7280'}; color:white; padding: 2px 8px; border-radius: 12px; font-size: 11px;">
+                            ${p.status === 'active' ? '已發佈' : p.status === 'editing' ? '編輯中' : '已建檔'}
+                        </span>
+                    </td>
                     <td>${new Date(p.updated_at).toLocaleString()}</td>
                     <td>
                         <div style="display: flex; align-items: center; gap: 8px;">
@@ -310,7 +320,13 @@ export const ProcurementModule = {
         leftControls.innerHTML = `
             <button class="btn" id="btn-back-proc" onclick="window.ProcurementModule.goBack()"><i class="fas fa-arrow-left"></i> 返回</button>
             <h2 style="margin:0; font-size:24px">${p.name}</h2>
-            <span class="status-badge status-${p.status}">${p.status === 'draft' ? '草稿' : p.status === 'active' ? '上架中' : '已封存'}</span>
+            <select id="proc-status-select" class="form-control" 
+                onchange="window.ProcurementModule.handleStatusChange(this)" 
+                style="width: auto; padding: 0 10px; height: 32px; font-size: 13px; border-radius: 20px; background: #fff; font-weight: bold; border: 2px solid ${p.status === 'active' ? '#10b981' : p.status === 'editing' ? '#f59e0b' : '#6b7280'}">
+                <option value="active" ${p.status === 'active' ? 'selected' : ''}>已發佈</option>
+                <option value="editing" ${p.status === 'editing' ? 'selected' : ''}>編輯中</option>
+                <option value="draft" ${p.status === 'draft' ? 'selected' : ''}>已建檔</option>
+            </select>
         `;
         if (headerLeft) headerLeft.appendChild(leftControls);
 
@@ -453,10 +469,27 @@ export const ProcurementModule = {
                             <p style="font-size:0.9rem; color:#666">1. 上傳測量照片</p>
                             <button class="btn btn-sm" style="width:100%" onclick="document.getElementById('measure-input').click()">選擇檔案</button>
                             <input type="file" id="measure-input" style="display:none" onchange="window.ProcurementModule.handleFile(event)">
-                            <div style="margin-top:20px">
-                                <p style="font-size:0.9rem; color:#666">2. 設定基準物寬度 (cm)</p>
-                                <input type="number" id="ref-w" class="form-control" value="${p.custom_box_positions ? JSON.parse(p.custom_box_positions).refWidth : 10}">
-                                <button class="btn btn-sm btn-primary" style="width:100%; margin-top:10px" id="btn-apply-measure">建立比例尺</button>
+                            <div style="margin-top:20px; padding:15px; background:white; border-radius:8px; border:1px solid #ddd">
+                                <p style="font-size:0.8rem; font-weight:bold; color:var(--primary); margin-bottom:10px">2. 設定基準物尺寸 (cm)</p>
+                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
+                                    <div class="form-group">
+                                        <label style="font-size:11px">寬度</label>
+                                        <input type="number" id="ref-w" class="form-control" value="${p.custom_box_positions ? JSON.parse(p.custom_box_positions).refWidth : 10}">
+                                    </div>
+                                    <div class="form-group">
+                                        <label style="font-size:11px">高度</label>
+                                        <input type="number" id="ref-h" class="form-control" value="${p.custom_box_positions ? JSON.parse(p.custom_box_positions).refHeight : 10}">
+                                    </div>
+                                </div>
+                                <button class="btn btn-sm btn-primary" style="width:100%; margin-top:10px" id="btn-apply-measure">
+                                    <i class="fas fa-check-circle"></i> 完成標定校準
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary" style="width:100%; margin-top:8px; display:none" id="btn-re-calibrate">
+                                    <i class="fas fa-redo"></i> 重新校準比例
+                                </button>
+                            </div>
+                            <div id="measure-instructions" style="margin-top:15px; font-size:11px; color:#666; padding:10px; border-left:3px solid var(--primary); background:#fff">
+                                <i class="fas fa-info-circle"></i> <b>提示：</b> 在「標定模式」下，請縮放/平移照片使基準物填滿藍框。
                             </div>
                             <input type="hidden" id="proc-measure-image-url" value="${p.measure_image_url || ''}">
                         </div>
@@ -576,18 +609,39 @@ export const ProcurementModule = {
 
         MeasurementModule.init('measure-canvas');
 
+        const config = p.custom_box_positions ? JSON.parse(p.custom_box_positions) : { refWidth: 10, refHeight: 10 };
+        MeasurementModule.state.refWidth = config.refWidth;
+        MeasurementModule.state.refHeight = config.refHeight;
+
         if (p.measure_image_url) {
             MeasurementModule.loadImage(p.measure_image_url);
-            const refW = p.custom_box_positions ? JSON.parse(p.custom_box_positions).refWidth : 10;
-            MeasurementModule.setRefWidth(refW);
         }
 
         const btnApply = document.getElementById('btn-apply-measure');
+        const btnReCalib = document.getElementById('btn-re-calibrate');
+        const inst = document.getElementById('measure-instructions');
+
         if (btnApply) {
             btnApply.onclick = () => {
-                const val = document.getElementById('ref-w').value;
-                MeasurementModule.setRefWidth(val);
-                alert('比例尺基準已設定為: ' + val + ' cm');
+                const w = document.getElementById('ref-w').value;
+                const h = document.getElementById('ref-h').value;
+                MeasurementModule.setRefSize(w, h);
+                MeasurementModule.confirmCalibration();
+
+                btnApply.style.display = 'none';
+                btnReCalib.style.display = 'block';
+                inst.innerHTML = '<i class="fas fa-check-circle text-success"></i> <b>校準完成：</b> 現在可以直接在照片上拉框進行測量。';
+                inst.style.borderLeftColor = 'var(--success)';
+            };
+        }
+
+        if (btnReCalib) {
+            btnReCalib.onclick = () => {
+                MeasurementModule.setMode('calibrate');
+                btnApply.style.display = 'block';
+                btnReCalib.style.display = 'none';
+                inst.innerHTML = '<i class="fas fa-info-circle"></i> <b>提示：</b> 在「標定模式」下，請縮放/平移照片使基準物填滿藍框。';
+                inst.style.borderLeftColor = 'var(--primary)';
             };
         }
     },
@@ -936,6 +990,7 @@ export const ProcurementModule = {
     async save(id, app) {
         const data = {
             name: document.getElementById('proc-name').value,
+            status: document.getElementById('proc-status-select').value,
             intro: document.getElementById('proc-intro').value,
             description: document.getElementById('proc-desc').value,
             image_url: document.getElementById('proc-image-url').value,
@@ -960,16 +1015,41 @@ export const ProcurementModule = {
                 lead_time_days: parseInt(el.querySelector('.tier-days')?.value) || 0
             })),
             custom_box_positions: JSON.stringify({
-                refWidth: MeasurementModule.state.refWidth
+                refWidth: MeasurementModule.state.refWidth,
+                refHeight: MeasurementModule.state.refHeight,
+                ppm: MeasurementModule.state.ppm,
+                rects: MeasurementModule.state.rects
             })
         };
 
         try {
-            await API.put(`/api/procurement-products/${id}`, data);
-            alert('儲存成功');
-            app.navigate('procurement-products');
+            const btn = document.querySelector('.btn-primary i.fa-save')?.parentElement;
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 儲存中...';
+            }
+
+            const res = await API.put(`/api/procurement-products/${id}`, data);
+            const result = await res.json();
+
+            if (result.success) {
+                if (result.sync_error) {
+                    alert('商品資料已儲存，但同步至上架管理時發生錯誤: ' + result.sync_error);
+                } else {
+                    alert('儲存成功');
+                }
+                app.navigate('procurement-products');
+            } else {
+                alert('儲存失敗: ' + (result.error || '未知錯誤'));
+            }
         } catch (e) {
-            alert('儲存失敗: ' + e.message);
+            alert('連線失敗: ' + e.message);
+        } finally {
+            const btn = document.querySelector('.btn-primary i.fa-spinner')?.parentElement;
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save"></i> 儲存變更';
+            }
         }
     },
 

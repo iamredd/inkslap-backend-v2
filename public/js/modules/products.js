@@ -47,6 +47,16 @@ export const ProductModule = {
                         <label>規格(顏色)</label>
                         <input type="text" id="filter-color" class="form-control" placeholder="例如: 紅色" value="${app.productFilters.color}">
                     </div>
+                    <div class="form-group" style="flex:1">
+                        <label>上架狀態</label>
+                        <select id="filter-status" class="form-control">
+                            <option value="">全部狀態</option>
+                            <option value="published" ${app.productFilters.status === 'published' ? 'selected' : ''}>已發佈</option>
+                            <option value="documented" ${app.productFilters.status === 'documented' ? 'selected' : ''}>已建檔</option>
+                            <option value="editing" ${app.productFilters.status === 'editing' ? 'selected' : ''}>編輯中</option>
+                            <option value="active" ${app.productFilters.status === 'active' ? 'selected' : ''}>已發佈 (舊)</option>
+                        </select>
+                    </div>
                     <div class="form-group">
                         <button class="btn btn-primary" onclick="window.ProductModule.applyProductFilters(app)">篩選</button>
                         <button class="btn" onclick="window.ProductModule.resetProductFilters(app)">重設</button>
@@ -117,6 +127,7 @@ export const ProductModule = {
             date_start: document.getElementById('filter-date-start').value,
             date_end: document.getElementById('filter-date-end').value,
             color: document.getElementById('filter-color').value,
+            status: document.getElementById('filter-status').value,
             spec: ''
         };
         const products = await this.listProducts(app.productFilters, app.productSort);
@@ -125,7 +136,7 @@ export const ProductModule = {
     },
 
     async resetProductFilters(app) {
-        app.productFilters = { keyword: '', category_id: '', date_start: '', date_end: '', color: '', spec: '' };
+        app.productFilters = { keyword: '', category_id: '', date_start: '', date_end: '', color: '', status: '', spec: '' };
         document.getElementById('filter-keyword').value = '';
         document.getElementById('filter-category').value = '';
         document.getElementById('filter-date-start').value = '';
@@ -148,7 +159,13 @@ export const ProductModule = {
     },
 
     getStatusLabel(status) {
-        const labels = { active: '已發布', draft: '草稿', archived: '已封存' };
+        const labels = {
+            published: '已發佈',
+            documented: '已建檔',
+            editing: '編輯中',
+            active: '已發佈',
+            draft: '已建檔'
+        };
         return labels[status] || status;
     },
 
