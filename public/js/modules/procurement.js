@@ -54,16 +54,16 @@ export const ProcurementModule = {
                 <button class="btn btn-primary" id="btn-proc-search"><i class="fas fa-search"></i> 搜尋</button>
             </div>
 
-            <div class="card">
-                <table class="data-table" style="table-layout: fixed; width: 100%">
+            <div class="card" style="overflow-x: auto;">
+                <table class="data-table" style="table-layout: fixed; width: 100%; min-width: 900px">
                     <thead>
                         <tr>
-                            <th style="width: 215px; padding-left: 115px">商品縮圖</th>
-                            <th style="width: 170px">商品代碼</th>
-                            <th style="width: 177px">商品名稱</th>
-                            <th style="width: 103px">狀態</th>
-                            <th style="width: 211px">同步時間</th>
-                            <th style="width: auto">操作</th>
+                            <th style="width: 80px; text-align: center">縮圖</th>
+                            <th style="width: 150px">商品代碼</th>
+                            <th style="width: 180px">商品名稱</th>
+                            <th style="width: 100px">狀態</th>
+                            <th style="width: 180px">同步時間</th>
+                            <th style="width: 160px">操作</th>
                         </tr>
                     </thead>
                     <tbody id="proc-products-body">
@@ -232,17 +232,17 @@ export const ProcurementModule = {
 
             tbody.innerHTML = items.map(p => `
                 <tr class="product-row" style="cursor:pointer">
-                    <td onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})" style="padding-left: 115px">
-                        <img src="${p.image_url || '/assets/img/' + p.code + '.png'}" style="width:40px;height:40px;object-fit:cover;border-radius:4px" onerror="if(this.src.endsWith('.png')){this.src=this.src.replace('.png','.jpg')}else{this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'100\' height=\'100\' viewBox=\'0 0 100 100\'%3E%3Crect fill=\'%23f1f5f9\' width=\'100\' height=\'100\'/%3E%3Ctext fill=\'%2394a3b8\' font-family=\'sans-serif\' font-size=\'12\' dy=\'4\' x=\'50\' y=\'50\' text-anchor=\'middle\'%3EImg%3C/text%3E%3C/svg%3E'}">
+                    <td onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})" style="text-align: center">
+                        <img src="${p.image_url || '/assets/img/' + p.code + '.png'}" style="width:40px;height:40px;object-fit:cover;border-radius:4px;margin:auto" onerror="if(this.src.endsWith('.png')){this.src=this.src.replace('.png','.jpg')}else{this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'100\' height=\'100\' viewBox=\'0 0 100 100\'%3E%3Crect fill=\'%23f1f5f9\' width=\'100\' height=\'100\'/%3E%3Ctext fill=\'%2394a3b8\' font-family=\'sans-serif\' font-size=\'12\' dy=\'4\' x=\'50\' y=\'50\' text-anchor=\'middle\'%3EImg%3C/text%3E%3C/svg%3E'}">
                     </td>
                     <td onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})"><code>${p.code}</code></td>
                     <td onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})">${p.name}</td>
                     <td><span class="status-badge status-${p.status}">${p.status === 'draft' ? '草稿' : p.status === 'active' ? '上架中' : '已封存'}</span></td>
                     <td>${new Date(p.updated_at).toLocaleString()}</td>
-                    <td style="position: relative; min-width: 200px">
-                        <div style="position: absolute; right: 0; width: 360px; top: 0; height: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 10px;">
-                            <button class="btn btn-sm" onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})">編輯</button>
-                            <button class="btn btn-sm" style="color:var(--danger)" onclick="event.stopPropagation(); window.ProcurementModule.deleteProduct('${p.id}', app)">刪除</button>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <button class="btn btn-sm btn-edit" onclick="app.navigate('procurement-product-edit', {id:'${p.id}'})">編輯</button>
+                            <button class="btn btn-sm btn-outline" style="color:var(--danger); border-color: rgba(246, 91, 19, 0.3);" onclick="event.stopPropagation(); window.ProcurementModule.deleteProduct('${p.id}', app)">刪除</button>
                         </div>
                     </td>
                 </tr>
@@ -359,11 +359,46 @@ export const ProcurementModule = {
                     <div class="card" style="margin-bottom:20px">
                         <div class="card-body">
                             <h4 style="color:var(--primary); margin-bottom:15px">基本資訊</h4>
-                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px">
-                                <div class="form-group"><label>代碼</label><input class="form-control" value="${p.code}" readonly disabled style="background:#f5f5f5"></div>
-                                <div class="form-group"><label>名稱</label><input id="proc-name" class="form-control" value="${p.name || ''}"></div>
-                                <div class="form-group" style="grid-column: span 2"><label>簡介 (限50字)</label><input id="proc-intro" class="form-control" value="${p.intro || ''}" maxlength="50"></div>
-                                <div class="form-group" style="grid-column: span 2"><label>詳細描述</label><textarea id="proc-desc" class="form-control" rows="4">${p.description || ''}</textarea></div>
+                            <div style="display:grid; grid-template-columns: 2.5fr 1fr; gap:25px">
+                                <!-- Left fields -->
+                                <div style="display:flex; flex-direction:column; gap:15px">
+                                    <div class="form-group">
+                                        <label>代碼</label>
+                                        <input class="form-control" value="${p.code}" readonly disabled style="background:#f5f5f5">
+                                    </div>
+                                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px">
+                                        <div class="form-group">
+                                            <label>名稱</label>
+                                            <input id="proc-name" class="form-control" value="${p.name || ''}">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>簡介 (限50字)</label>
+                                            <input id="proc-intro" class="form-control" value="${p.intro || ''}" maxlength="50">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>詳細描述</label>
+                                        <textarea id="proc-desc" class="form-control" rows="4">${p.description || ''}</textarea>
+                                    </div>
+                                </div>
+
+                                <!-- Right Thumbnail -->
+                                <div style="display:flex; flex-direction:column; align-items:flex-start">
+                                    <label style="font-size:0.85rem; color:var(--text-muted); font-weight:500; margin-bottom:8px">商品列表縮圖</label>
+                                    <div id="proc-thumb-upload-area" style="width:180px; height:180px; border:2px dashed var(--border); border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; background:var(--bg); cursor:pointer; transition:all 0.2s; position:relative; overflow:hidden">
+                                        <img id="proc-thumb-preview" src="${p.image_url || ''}" style="width:100%; height:100%; object-fit:cover; display:${p.image_url ? 'block' : 'none'}">
+                                        <div id="proc-thumb-placeholder" style="display:${p.image_url ? 'none' : 'flex'}; flex-direction:column; align-items:center; color:var(--text-muted)">
+                                            <i class="fas fa-image" style="font-size:2rem; margin-bottom:10px"></i>
+                                            <span style="font-size:0.8rem">點擊上傳縮圖</span>
+                                        </div>
+                                        <div class="thumb-hover-overlay" style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.4); display:none; align-items:center; justify-content:center; color:white; font-size:0.8rem">
+                                            <i class="fas fa-camera"></i>&nbsp;更換圖片
+                                        </div>
+                                    </div>
+                                    <input type="file" id="proc-thumb-input" style="display:none" accept="image/*">
+                                    <input type="hidden" id="proc-image-url" value="${p.image_url || ''}">
+                                    <p style="font-size:11px; color:var(--text-muted); margin-top:8px">建議尺寸 400x400 (px)</p>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -529,6 +564,55 @@ export const ProcurementModule = {
 
         // Initialize exchange tool
         this.initExchangeTool();
+
+        // Initialize Thumbnail Upload
+        this.initThumbnailUpload();
+    },
+
+    initThumbnailUpload() {
+        const area = document.getElementById('proc-thumb-upload-area');
+        const input = document.getElementById('proc-thumb-input');
+        const preview = document.getElementById('proc-thumb-preview');
+        const placeholder = document.getElementById('proc-thumb-placeholder');
+        const hiddenUrl = document.getElementById('proc-image-url');
+        const overlay = area.querySelector('.thumb-hover-overlay');
+
+        area.onclick = () => input.click();
+
+        area.onmouseenter = () => { if (preview.style.display === 'block') overlay.style.display = 'flex'; };
+        area.onmouseleave = () => { overlay.style.display = 'none'; };
+
+        input.onchange = async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('logo', file);
+
+            try {
+                const oldText = placeholder.innerHTML;
+                placeholder.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span style="font-size:0.8rem">上傳中...</span>';
+                placeholder.style.display = 'flex';
+                preview.style.display = 'none';
+
+                const res = await fetch('/api/design/upload-asset', { method: 'POST', body: formData });
+                const result = await res.json();
+
+                if (result.success && result.files && result.files.logo) {
+                    const url = `/uploads/${result.files.logo[0].filename}`;
+                    hiddenUrl.value = url;
+                    preview.src = url;
+                    preview.style.display = 'block';
+                    placeholder.style.display = 'none';
+                } else {
+                    alert('上傳失敗');
+                    placeholder.innerHTML = oldText;
+                }
+            } catch (err) {
+                console.error(err);
+                alert('上傳發生錯誤');
+            }
+        };
     },
 
     renderPricingBlocks(blocks = []) {

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <style>
+        :root {
+            --primary: #0099de;
+            --danger: #f65b13;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --bg-hover: #f1f5f9;
+            --bg: #f8fafc;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: #f0f4f8;
+            padding: 40px;
+        }
+
+        /* 確保容器可以橫向捲動，防止按鈕被遮擋 */
+        .table-responsive {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            max-width: 1100px;
+            margin: auto;
+            overflow-x: auto;
+            /* 核心修改：寬度不足時自動出現捲軸，保護功能操作 */
+            border: 1px solid var(--border);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 900px;
+            /* 保證最少有 900px 寬度，避免內容過度擠壓 */
+        }
+
+        th {
+            padding: 16px;
+            text-align: left;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-bottom: 2px solid var(--border);
+            background: #fafafa;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+
+        tr:hover {
+            background: var(--bg-hover);
+        }
+
+        /* 欄位比例調整 */
+        .col-thumb {
+            width: 80px;
+            text-align: center;
+        }
+
+        .col-code {
+            width: 150px;
+        }
+
+        .col-name {
+            width: 180px;
+        }
+
+        /* 縮減寬度 */
+        .col-status {
+            width: 100px;
+        }
+
+        /* 狀態欄位左移靠近名稱 */
+        .col-time {
+            width: 180px;
+        }
+
+        .col-actions {
+            width: 160px;
+        }
+
+        /* 固定操作寬度 */
+
+        .btn {
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            background: white;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .btn-edit {
+            color: #333;
+        }
+
+        .btn-edit:hover {
+            background: #eee;
+        }
+
+        .btn-danger {
+            color: var(--danger);
+            border-color: rgba(246, 91, 19, 0.2);
+        }
+
+        .btn-danger:hover {
+            background: var(--danger);
+            color: white;
+        }
+
+        .action-container {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            justify-content: flex-start;
+            /* 確保對齊標題 */
+        }
+
+        code {
+            background: var(--bg);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: var(--primary);
+        }
+
+        .status-badge {
+            font-weight: 500;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th class="col-thumb">縮圖</th>
+                    <th class="col-code">商品代碼</th>
+                    <th class="col-name">商品名稱</th>
+                    <th class="col-status">狀態</th>
+                    <th class="col-time">同步時間</th>
+                    <th class="col-actions">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="col-thumb">
+                        <div style="width:40px;height:40px;background:#ddd;border-radius:4px;margin:auto"></div>
+                    </td>
+                    <td><code>PROC-B737E531</code></td>
+                    <td>帆布托特包</td>
+                    <td><span class="status-badge" style="color:var(--text-muted)">草稿</span></td>
+                    <td>2026/01/26 14:42</td>
+                    <td>
+                        <div class="action-container">
+                            <button class="btn btn-edit">編輯</button>
+                            <button class="btn btn-danger">刪除</button>
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-thumb">
+                        <div style="width:40px;height:40px;background:#ddd;border-radius:4px;margin:auto"></div>
+                    </td>
+                    <td><code>PROC-A1234567</code></td>
+                    <td>精工陶瓷杯</td>
+                    <td><span class="status-badge" style="color:#10b981">上架中</span></td>
+                    <td>2026/01/26 13:10</td>
+                    <td>
+                        <div class="action-container">
+                            <button class="btn btn-edit">編輯</button>
+                            <button class="btn btn-danger">刪除</button>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div style="max-width: 1100px; margin: 20px auto; color: #64748b; font-size: 0.85rem; line-height: 1.6;">
+        <p><strong>本次修正重點：</strong></p>
+        <ul>
+            <li><strong>防遮擋設計</strong>：引入 <code>overflow-x: auto</code> 與
+                <code>min-width</code>。即使在瀏覽器視窗變窄時，表格也會出現捲軸，確保右側「編輯/刪除」按鈕永遠可以被完整看到與點擊。</li>
+            <li><strong>精確對齊</strong>：移除絕對定位，讓「編輯」按紐垂直對齊標題中的「操作」二字。</li>
+            <li><strong>間距優化</strong>：調窄「商品名稱」與「狀態」欄位的寬度比例，讓這兩者在視覺上更為靠近。</li>
+        </ul>
+    </div>
+
+</body>
+
+</html>

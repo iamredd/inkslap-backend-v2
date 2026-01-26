@@ -511,6 +511,22 @@ body {
     font-size: 0.8rem;
 }
 
+/* Mockup Specific Button Styles */
+.btn-outline {
+    border: 1px solid var(--border) !important;
+    background: #ffffff !important;
+}
+
+.btn-edit {
+    border: 1px solid #ddd !important;
+    background: #ffffff !important;
+    color: #333 !important;
+}
+
+.btn-edit:hover {
+    background: #f1f5f9 !important;
+}
+
 /* Forms */
 .form-group {
     margin-bottom: 16px;
@@ -579,8 +595,8 @@ body {
 }
 
 .actions-col {
-  text-align: left;
-  padding-left: 24px;
+    text-align: left;
+    padding-left: 24px;
 }
 
 .data-table tbody tr:hover {
@@ -1763,9 +1779,11 @@ input:checked+.slider:before {
 .calc-field.calculated {
     color: #475569;
 }
+
 .calc-input-group:has(.calculated) {
     background: #f1f5f9;
 }
+
 .calc-field:not(.calculated) {
     color: #1e293b;
 }
