@@ -89,10 +89,10 @@ exports.createProcurementProduct = (req, res) => {
         db.run('BEGIN TRANSACTION');
 
         const sql = `
-            INSERT INTO procurement_products (id, code, name, status, image_url, max_order_qty, spec_material)
-            VALUES (?, ?, ?, 'draft', ?, ?, ?)
+            INSERT INTO procurement_products (id, code, name, status, image_url, measure_image_url, max_order_qty, spec_material)
+            VALUES (?, ?, ?, 'draft', ?, ?, ?, ?)
         `;
-        const params = [id, code, name, image_url || '', max_order_qty || null, spec?.material || ''];
+        const params = [id, code, name, image_url || '', req.body.measure_image_url || '', max_order_qty || null, spec?.material || ''];
 
         db.run(sql, params, function (err) {
             if (err) {
@@ -139,13 +139,13 @@ exports.updateProcurementProduct = (req, res) => {
 
         const mainSql = `
             UPDATE procurement_products SET 
-                name = ?, intro = ?, description = ?, image_url = ?, 
+                name = ?, intro = ?, description = ?, image_url = ?, measure_image_url = ?,
                 spec_material = ?, spec_size = ?, spec_weight = ?, spec_packaging = ?,
                 custom_box_positions = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         `;
         const mainParams = [
-            name, intro, description, image_url,
+            name, intro, description, image_url, req.body.measure_image_url,
             spec?.material, spec?.size, spec?.weight, spec?.packaging,
             custom_box_positions, id
         ];

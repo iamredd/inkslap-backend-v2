@@ -458,11 +458,11 @@ export const ProcurementModule = {
                                 <input type="number" id="ref-w" class="form-control" value="${p.custom_box_positions ? JSON.parse(p.custom_box_positions).refWidth : 10}">
                                 <button class="btn btn-sm btn-primary" style="width:100%; margin-top:10px" id="btn-apply-measure">建立比例尺</button>
                             </div>
-                            <input type="hidden" id="proc-image-url" value="${p.image_url || ''}">
+                            <input type="hidden" id="proc-measure-image-url" value="${p.measure_image_url || ''}">
                         </div>
-                        <div style="background:white; border-radius:8px; display:flex; align-items:center; justify-content:center; min-height:400px; border:2px dashed #ddd; overflow:auto">
+                        <div style="background:white; border-radius:8px; display:flex; align-items:center; justify-content:center; min-height:400px; border:2px dashed #ddd; overflow:auto; position:relative">
                             <canvas id="measure-canvas" style="max-width:100%"></canvas>
-                            ${p.image_url ? '' : '<p id="canvas-msg" style="color:#999">請先上傳照片以開始測量</p>'}
+                            ${p.measure_image_url ? '' : '<p id="canvas-msg" style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); color:#999; margin:0">請先上傳照片以開始測量</p>'}
                         </div>
                     </div>
                 </div>
@@ -549,8 +549,8 @@ export const ProcurementModule = {
 
 
 
-        if (p.image_url) {
-            this.initCanvas(p.image_url, p.custom_box_positions);
+        if (p.measure_image_url) {
+            this.initCanvas(p.measure_image_url, p.custom_box_positions);
         }
 
         // Initialize calculator source field (fix for detached DOM elements)
@@ -697,7 +697,7 @@ export const ProcurementModule = {
         if (!file) return;
         const reader = new FileReader();
         reader.onload = (event) => {
-            document.getElementById('proc-image-url').value = event.target.result;
+            document.getElementById('proc-measure-image-url').value = event.target.result;
             this.initCanvas(event.target.result);
         };
         reader.readAsDataURL(file);
@@ -926,6 +926,7 @@ export const ProcurementModule = {
             intro: document.getElementById('proc-intro').value,
             description: document.getElementById('proc-desc').value,
             image_url: document.getElementById('proc-image-url').value,
+            measure_image_url: document.getElementById('proc-measure-image-url').value,
             spec: {
                 material: document.getElementById('proc-spec-material').value,
                 size: document.getElementById('proc-spec-size').value,
