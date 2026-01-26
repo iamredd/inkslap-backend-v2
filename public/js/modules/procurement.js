@@ -549,9 +549,8 @@ export const ProcurementModule = {
 
 
 
-        if (p.measure_image_url) {
-            this.initCanvas(p.measure_image_url, p.custom_box_positions);
-        }
+        // Initialize Measurement System
+        this.initMeasurementSystem(p);
 
         // Initialize calculator source field (fix for detached DOM elements)
         const calcNtd = document.getElementById('calc-ntd');
@@ -567,6 +566,30 @@ export const ProcurementModule = {
 
         // Initialize Thumbnail Upload
         this.initThumbnailUpload();
+    },
+
+    initMeasurementSystem(p) {
+        if (typeof MeasurementModule === 'undefined') {
+            console.error('MeasurementModule not loaded');
+            return;
+        }
+
+        MeasurementModule.init('measure-canvas');
+
+        if (p.measure_image_url) {
+            MeasurementModule.loadImage(p.measure_image_url);
+            const refW = p.custom_box_positions ? JSON.parse(p.custom_box_positions).refWidth : 10;
+            MeasurementModule.setRefWidth(refW);
+        }
+
+        const btnApply = document.getElementById('btn-apply-measure');
+        if (btnApply) {
+            btnApply.onclick = () => {
+                const val = document.getElementById('ref-w').value;
+                MeasurementModule.setRefWidth(val);
+                alert('比例尺基準已設定為: ' + val + ' cm');
+            };
+        }
     },
 
     initThumbnailUpload() {
@@ -696,27 +719,17 @@ export const ProcurementModule = {
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = (event) => {
-            document.getElementById('proc-measure-image-url').value = event.target.result;
-            this.initCanvas(event.target.result);
+        reader.onload = async (event) => {
+            const dataUrl = event.target.result;
+            document.getElementById('proc-measure-image-url').value = dataUrl;
+            await MeasurementModule.loadImage(dataUrl);
+            const msg = document.getElementById('canvas-msg');
+            if (msg) msg.style.display = 'none';
         };
         reader.readAsDataURL(file);
     },
 
-    initCanvas(url, positions) {
-        const canvas = document.getElementById('measure-canvas');
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        const img = new Image();
-        img.onload = () => {
-            canvas.width = 600;
-            canvas.height = (img.height / img.width) * 600;
-            ctx.drawImage(img, 0, 0, 600, canvas.height);
-            const msg = document.getElementById('canvas-msg');
-            if (msg) msg.style.display = 'none';
-        };
-        img.src = url;
-    },
+    // initCanvas is now handled by MeasurementModule
 
     // =====================
     // Exchange Rate Tool
@@ -947,7 +960,7 @@ export const ProcurementModule = {
                 lead_time_days: parseInt(el.querySelector('.tier-days')?.value) || 0
             })),
             custom_box_positions: JSON.stringify({
-                refWidth: parseFloat(document.getElementById('ref-w').value) || 10
+                refWidth: MeasurementModule.state.refWidth
             })
         };
 
