@@ -10,29 +10,29 @@ export const ProcurementModule = {
     // B2B Spec Templates
     templates: {
         general: [
-            { id: 'material', label: '材質', placeholder: '如: 不鏽鋼', default: '' },
-            { id: 'size', label: '尺寸', placeholder: '如: 10x10cm', default: '' },
-            { id: 'weight', label: '重量', placeholder: '220', type: 'number', unit: 'g' },
-            { id: 'packaging', label: '包裝', placeholder: '如: 禮盒', default: '' }
+            { id: 'material', label: '材質', placeholder: '如: 不鏽鋼' },
+            { id: 'size', label: '尺寸', placeholder: '如: 10x10cm' },
+            { id: 'weight', label: '重量', placeholder: '如: 220', type: 'number', unit: 'g' },
+            { id: 'packaging', label: '包裝', placeholder: '如: 禮盒' }
         ],
         textile: [
-            { id: 'material', label: '材質', placeholder: '如: 100%棉', default: '棉50%/聚酯50%' },
-            { id: 'density', label: '紗支密度', placeholder: '如: 21支/32支', default: '' },
+            { id: 'material', label: '材質', placeholder: '如: 100%棉' },
+            { id: 'density', label: '紗支密度', placeholder: '如: 21支/32支' },
             { id: 'weight', label: '克重 (GSM)', placeholder: '如: 180', type: 'number', unit: 'g' },
-            { id: 'size', label: '尺碼範圍', placeholder: '如: S-XXL', default: 'S-XXL' }
+            { id: 'size', label: '尺碼範圍', placeholder: '如: S-XXL' }
         ],
         electronics: [
-            { id: 'battery', label: '電池容量', placeholder: '如: 5000mAh', default: '' },
-            { id: 'interface', label: '介面類型', placeholder: '如: Type-C', default: '' },
-            { id: 'input', label: '輸入參數', placeholder: '5V/2A', default: '' },
+            { id: 'battery', label: '電池容量', placeholder: '如: 5000mAh' },
+            { id: 'interface', label: '介面類型', placeholder: '如: Type-C' },
+            { id: 'input', label: '輸入參數', placeholder: '如: 5V/2A' },
             { id: 'weight', label: '淨重', placeholder: '數字', type: 'number', unit: 'g' }
         ],
         drinkware: [
-            { id: 'material', label: '材質', placeholder: '如: 304不鏽鋼', default: '' },
-            { id: 'capacity', label: '容量', placeholder: '如: 500ml', default: '' },
-            { id: 'size', label: '尺寸', placeholder: '如: 22x7cm', default: '' },
+            { id: 'material', label: '材質', placeholder: '如: 304不鏽鋼' },
+            { id: 'capacity', label: '容量', placeholder: '如: 500ml' },
+            { id: 'size', label: '尺寸', placeholder: '如: 22x7cm' },
             { id: 'weight', label: '單品重量', placeholder: '數字', type: 'number', unit: 'g' },
-            { id: 'preservation', label: '保溫效力', placeholder: '如: 6-12小時', default: '' }
+            { id: 'preservation', label: '保溫效力', placeholder: '如: 6-12小時' }
         ]
     },
 
@@ -459,6 +459,10 @@ export const ProcurementModule = {
                                 <button type="button" class="btn btn-primary btn-sm" onclick="window.ProcurementModule.runAIExtraction()">
                                     <i class="fas fa-bolt"></i> 智能填入
                                 </button>
+                                <button type="button" class="btn btn-outline-primary btn-sm ms-2" onclick="document.getElementById('ai-file-input').click()">
+                                    <i class="fas fa-file-upload"></i> 上傳檔案
+                                </button>
+                                <input type="file" id="ai-file-input" style="display:none" accept=".pdf,.doc,.docx,.xlsx,.jpg,.jpeg,.png" onchange="window.ProcurementModule.handleAIFileUpload(this)">
                                 <div id="ai-status" style="display:none; margin-top:10px; font-size:12px; color:#64748b">
                                     <i class="fas fa-spinner fa-spin"></i> AI 正在努力解析中...
                                 </div>
@@ -466,7 +470,12 @@ export const ProcurementModule = {
 
                             <!-- Template Selector -->
                             <div class="template-selector-container">
-                                <label><i class="fas fa-layer-group"></i> 載入品類模板 (Category Template)</label>
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                    <label style="margin:0"><i class="fas fa-layer-group"></i> 載入品類模板 (Category Template)</label>
+                                    <button type="button" class="btn btn-link btn-sm text-muted" onclick="window.ProcurementModule.resetTemplateFields()" style="text-decoration:none; font-size:12px">
+                                        <i class="fas fa-undo"></i> 重置欄位 (Reset)
+                                    </button>
+                                </div>
                                 <select id="spec-template-select" class="form-select" onchange="window.ProcurementModule.handleTemplateChange(this.value)">
                                     <option value="general">通用禮贈品模板</option>
                                     <option value="textile">紡織禮品 (T-shirt、毛巾)</option>
@@ -757,6 +766,9 @@ export const ProcurementModule = {
 
             // Trigger initial calculations
             this.recalcTradeLogistics();
+
+            // Default to 'General' template on load
+            this.handleTemplateChange('general', p);
         } catch (err) {
             console.error('Render Edit Error:', err);
             alert('載入編輯頁面失敗: ' + err.message);
@@ -983,21 +995,9 @@ export const ProcurementModule = {
                     val = attr;
                 }
             }
-            // 2. Fallback to standard columns for material/size/weight/packaging
-            else if (p) {
-                if (field.id === 'material') val = p.spec_material || val;
-                if (field.id === 'size') val = p.spec_size || val;
-                if (field.id === 'weight') {
-                    try {
-                        const parsed = JSON.parse(p.spec_weight);
-                        val = (parsed && typeof parsed === 'object') ? parsed.value : p.spec_weight || val;
-                        unit = (parsed && parsed.unit) ? parsed.unit : (field.unit || 'g');
-                    } catch (e) {
-                        val = p.spec_weight || val;
-                    }
-                }
-                if (field.id === 'packaging') val = p.spec_packaging || val;
-            }
+            // 2. Previously there was a fallback to standard columns here. 
+            // Removed to ensure fields start empty (Placeholders only) as requested.
+            // Data will only populate from spec_attributes or AI extraction.
 
             return `
                 <div class="form-group">
@@ -1018,6 +1018,79 @@ export const ProcurementModule = {
         }).join('');
     },
 
+    resetTemplateFields() {
+        if (!confirm("確定要重置所有規格欄位嗎？(這將清除所有已填寫的規格資訊)")) return;
+        const grid = document.getElementById('dynamic-spec-grid');
+        if (!grid) return;
+
+        const inputs = grid.querySelectorAll('input, select');
+        inputs.forEach(el => {
+            if (el.tagName === 'SELECT' && el.id.endsWith('-unit')) {
+                // Keep default units if needed, or reset to first option
+                el.selectedIndex = 0;
+            } else {
+                el.value = '';
+            }
+            el.classList.remove('spec-field-highlight');
+        });
+    },
+
+    async handleAIFileUpload(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const statusEl = document.getElementById('ai-status');
+        if (statusEl) {
+            statusEl.innerText = `🔄 正在解析檔案: ${file.name}...`;
+            statusEl.style.display = 'block';
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const res = await fetch('/api/procurement-products/extract-spec-file', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem('inkslap_token')}`
+                },
+                body: formData
+            });
+
+            const result = await res.json();
+            if (!result.success) throw new Error(result.error || '解析失敗');
+
+            this.fillSpecFields(result.data);
+            alert("檔案解析完成！規格已自動填入。");
+        } catch (err) {
+            console.error('File Upload Error:', err);
+            alert('檔案解析錯誤: ' + err.message);
+        } finally {
+            if (statusEl) {
+                statusEl.style.display = 'none';
+                statusEl.innerText = '✨ AI 正在努力解析中...';
+            }
+            input.value = ''; // Reset input
+        }
+    },
+
+    fillSpecFields(data) {
+        Object.keys(data).forEach(key => {
+            const input = document.getElementById(`proc-spec-${key}`);
+            const unitSelect = document.getElementById(`proc-spec-${key}-unit`);
+
+            if (input && data[key]) {
+                input.value = data[key];
+                input.classList.add('spec-field-highlight');
+                setTimeout(() => input.classList.remove('spec-field-highlight'), 2000);
+            }
+
+            if (unitSelect && data[`${key}_unit`]) {
+                unitSelect.value = data[`${key}_unit`];
+            }
+        });
+    },
+
     async runAIExtraction() {
         const textArea = document.getElementById('ai-raw-text');
         const text = textArea.value.trim();
@@ -1034,24 +1107,7 @@ export const ProcurementModule = {
 
             if (!result.success) throw new Error(result.error || 'AI 解析失敗');
 
-            const extracted = result.data;
-
-            // Automatically fill fields
-            Object.keys(extracted).forEach(key => {
-                const input = document.getElementById(`proc-spec-${key}`);
-                const unitSelect = document.getElementById(`proc-spec-${key}-unit`);
-
-                if (input) {
-                    input.value = extracted[key];
-                    input.classList.add('spec-field-highlight');
-                    setTimeout(() => input.classList.remove('spec-field-highlight'), 2000);
-                }
-
-                if (unitSelect && extracted[`${key}_unit`]) {
-                    unitSelect.value = extracted[`${key}_unit`];
-                }
-            });
-
+            this.fillSpecFields(result.data);
             alert("AI 已完成提取！請確認欄位數值。");
         } catch (err) {
             console.error('AI Extraction Error:', err);

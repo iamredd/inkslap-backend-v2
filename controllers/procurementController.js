@@ -408,6 +408,10 @@ exports.updateProcurementPricing = (req, res) => {
         });
     });
 };
+const pdf = require('pdf-parse');
+const mammoth = require('mammoth');
+const xlsx = require('xlsx');
+
 // AI Specification Extraction using Gemini
 exports.extractSpec = async (req, res) => {
     const { text } = req.body;
@@ -420,7 +424,7 @@ exports.extractSpec = async (req, res) => {
     }
 
     try {
-        const model = "gemini-flash-latest"; // 使用清單中確認存在的別名
+        const model = "gemini-flash-latest";
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`;
 
         const prompt = `
@@ -440,8 +444,6 @@ exports.extractSpec = async (req, res) => {
             僅返回 JSON 物件格式。文字描述可能包含噪音，請精準提取。
         `;
 
-        console.log(`[AI] Requesting Gemini spec extraction... (Model: ${model})`);
-
         const response = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -452,26 +454,96 @@ exports.extractSpec = async (req, res) => {
 
         if (!response.ok) {
             const errData = await response.json();
-            console.error('[AI] Gemini API Error:', JSON.stringify(errData));
             throw new Error(errData.error?.message || 'Gemini API 請求失敗');
         }
 
         const data = await response.json();
-        if (!data.candidates || !data.candidates[0].content) {
-            console.error('[AI] Unexpected response structure:', JSON.stringify(data));
-            throw new Error('AI 返回內容為空');
-        }
-
         const aiText = data.candidates[0].content.parts[0].text;
-
-        // Extract JSON from potential markdown codes
         const jsonMatch = aiText.match(/\{[\s\S]*\}/);
         if (!jsonMatch) throw new Error('AI 返回格式錯誤');
-
-        const extracted = JSON.parse(jsonMatch[0]);
-        res.json({ success: true, data: extracted });
+        res.json({ success: true, data: JSON.parse(jsonMatch[0]) });
     } catch (err) {
-        console.error('Gemini Extraction Error:', err);
+        res.status(500).json({ success: false, error: err.message });
+    }
+};
+
+exports.extractSpecFromFile = async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, error: 'No file uploaded' });
+
+    const GEMINI_KEY = (process.env.GEMINI_API_KEY || '').trim();
+    const model = "gemini-flash-latest";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`;
+
+    try {
+        let contentPart = null;
+        const fileExt = req.file.originalname.split('.').pop().toLowerCase();
+
+        // 1. Process File Content based on type
+        if (['jpg', 'jpeg', 'png', 'webp'].includes(fileExt)) {
+            // Multimodal Image processing
+            contentPart = {
+                inlineData: {
+                    mimeType: req.file.mimetype,
+                    data: req.file.buffer.toString('base64')
+                }
+            };
+        } else {
+            // Text-based files
+            let text = '';
+            if (fileExt === 'pdf') {
+                const pdfData = await pdf(req.file.buffer);
+                text = pdfData.text;
+            } else if (fileExt === 'docx') {
+                const result = await mammoth.extractRawText({ buffer: req.file.buffer });
+                text = result.value;
+            } else if (fileExt === 'xlsx') {
+                const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
+                const sheetName = workbook.SheetNames[0];
+                const sheet = workbook.Sheets[sheetName];
+                text = xlsx.utils.sheet_to_txt(sheet);
+            } else {
+                text = req.file.buffer.toString('utf8');
+            }
+            contentPart = { text: `這是從文件中提取的內容：\n${text}` };
+        }
+
+        const promptPart = {
+            text: `
+                你是一個專業的 B2B 商品規格解析專家。請分析附件中的內容（圖片或文字），並提取出商品規格。
+                請以 JSON 格式返回，包含以下欄位：
+                - material (材質)
+                - size (尺寸)
+                - weight (重量，僅數字)
+                - weight_unit (重量單位, g/kg)
+                - packaging (包裝)
+                - capacity (容量)
+                - battery (電池)
+                
+                僅返回 JSON 物件格式。如果某個規格不存在，請設為 ""。
+            `
+        };
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ parts: [promptPart, contentPart] }]
+            })
+        });
+
+        if (!response.ok) {
+            const errData = await response.json();
+            throw new Error(errData.error?.message || 'Gemini 處理失敗');
+        }
+
+        const data = await response.json();
+        const aiText = data.candidates[0].content.parts[0].text;
+        const jsonMatch = aiText.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) throw new Error('AI 解析結果無效');
+
+        res.json({ success: true, data: JSON.parse(jsonMatch[0]) });
+    } catch (err) {
+        console.error('File AI Extraction Error:', err);
         res.status(500).json({ success: false, error: err.message });
     }
 };
