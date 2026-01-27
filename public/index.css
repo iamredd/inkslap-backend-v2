@@ -2417,3 +2417,101 @@ input:checked+.slider:before {
     box-shadow: 0 0 0 2px var(--primary);
     transform: scale(1.1);
 }
+
+/* =====================
+   AI & Smart B2B Spec Engine
+   ===================== */
+.ai-smart-entry {
+    background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 100%);
+    border: 2px dashed #007bff;
+    padding: 20px;
+    border-radius: 12px;
+    position: relative;
+    transition: all 0.3s ease;
+    margin-bottom: 25px;
+}
+
+.ai-smart-entry:hover {
+    border-style: solid;
+    box-shadow: 0 10px 15px -3px rgba(0, 123, 255, 0.1);
+}
+
+.ai-smart-entry h6 {
+    font-weight: 800;
+    color: #007bff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.ai-smart-entry .fa-bolt {
+    color: #f59e0b;
+    filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.5));
+}
+
+#ai-raw-text {
+    border-radius: 8px;
+    border: 1px solid #bae6fd;
+    font-size: 14px;
+    padding: 12px;
+    transition: border-color 0.2s;
+    background: #fff;
+    resize: none;
+}
+
+#ai-raw-text:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 4px rgba(0, 123, 255, 0.1);
+}
+
+#dynamic-spec-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    background: #fff;
+    padding: 0;
+    border-radius: 0;
+    border: none;
+}
+
+.spec-field-highlight {
+    animation: highlight-pulse 2s ease;
+}
+
+@keyframes highlight-pulse {
+    0% {
+        background-color: #e8f0fe;
+    }
+
+    100% {
+        background-color: #fff;
+    }
+}
+
+.template-selector-container {
+    margin-bottom: 20px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.template-selector-container label {
+    font-weight: 700;
+    color: #475569;
+    font-size: 13px;
+    margin-bottom: 10px;
+    display: block;
+}
+
+#spec-template-select {
+    cursor: pointer;
+    border-radius: 8px;
+    font-weight: 600;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    background-color: #f8fafc;
+}
+
+#spec-template-select:hover {
+    border-color: #94a3b8;
+}
