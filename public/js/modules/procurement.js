@@ -7,6 +7,34 @@ export const ProcurementModule = {
     sourceField: null,
     calcExpression: '',
 
+    // B2B Spec Templates
+    templates: {
+        general: [
+            { id: 'material', label: '材質', placeholder: '如: 不鏽鋼', default: '' },
+            { id: 'size', label: '尺寸', placeholder: '如: 10x10cm', default: '' },
+            { id: 'weight', label: '重量', placeholder: '220', type: 'number', unit: 'g' },
+            { id: 'packaging', label: '包裝', placeholder: '如: 禮盒', default: '' }
+        ],
+        textile: [
+            { id: 'material', label: '材質', placeholder: '如: 100%棉', default: '棉50%/聚酯50%' },
+            { id: 'density', label: '紗支密度', placeholder: '如: 21支/32支', default: '' },
+            { id: 'weight', label: '克重 (GSM)', placeholder: '如: 180', type: 'number', unit: 'g' },
+            { id: 'size', label: '尺碼範圍', placeholder: '如: S-XXL', default: 'S-XXL' }
+        ],
+        electronics: [
+            { id: 'battery', label: '電池容量', placeholder: '如: 5000mAh', default: '' },
+            { id: 'interface', label: '介面類型', placeholder: '如: Type-C', default: '' },
+            { id: 'input', label: '輸入參數', placeholder: '5V/2A', default: '' },
+            { id: 'weight', label: '淨重', placeholder: '數字', type: 'number', unit: 'g' }
+        ],
+        drinkware: [
+            { id: 'material', label: '材質', placeholder: '如: 304不鏽鋼', default: '' },
+            { id: 'capacity', label: '容量', placeholder: '如: 500ml', default: '' },
+            { id: 'weight', label: '單品重量', placeholder: '數字', type: 'number', unit: 'g' },
+            { id: 'preservation', label: '保溫效力', placeholder: '如: 6-12小時', default: '' }
+        ]
+    },
+
     async listProducts(q = '', status = '', page = 1, pageSize = 20) {
         const params = new URLSearchParams({ q, status, page, pageSize });
         const res = await API.get(`/api/procurement-products?${params.toString()}`);
@@ -349,26 +377,28 @@ export const ProcurementModule = {
         this.app = app;
         if (!params?.id) return app.navigate('procurement-products');
 
-        const res = await API.get(`/api/procurement-products/${params.id}`);
-        const p = await res.json();
+        try {
+            const res = await API.get(`/api/procurement-products/${params.id}`);
+            if (!res.ok) throw new Error('無法獲取商品資料');
+            const p = await res.json();
 
-        this.updateGlobalHeader(p);
+            this.updateGlobalHeader(p);
 
-        // Transform pricing_blocks array to pricing object for easier access
-        const pricing = {};
-        if (p.pricing_blocks) {
-            p.pricing_blocks.forEach(pb => {
-                pricing[pb.type] = {
-                    price: pb.price_amount,
-                    lead_days: pb.lead_time_days,
-                    min_qty: pb.min_qty,
-                    max_qty: pb.max_qty,
-                    qty_step: pb.qty_step
-                };
-            });
-        }
+            // Transform pricing_blocks array to pricing object for easier access
+            const pricing = {};
+            if (p.pricing_blocks) {
+                p.pricing_blocks.forEach(pb => {
+                    pricing[pb.type] = {
+                        price: pb.price_amount,
+                        lead_days: pb.lead_time_days,
+                        min_qty: pb.min_qty,
+                        max_qty: pb.max_qty,
+                        qty_step: pb.qty_step
+                    };
+                });
+            }
 
-        app.view.innerHTML = `
+            app.view.innerHTML = `
             <div class="proc-edit-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:20px">
                 <!-- Left Column -->
                 <div class="proc-left-col">
@@ -421,12 +451,70 @@ export const ProcurementModule = {
 
                     <div class="card" style="margin-bottom:20px">
                         <div class="card-body">
-                            <h4 style="color:var(--primary); margin-bottom:15px">規格屬性</h4>
-                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px">
-                                <div class="form-group"><label>材質</label><input id="proc-spec-material" class="form-control" value="${p.spec?.material || ''}"></div>
-                                <div class="form-group"><label>尺寸</label><input id="proc-spec-size" class="form-control" value="${p.spec?.size || ''}"></div>
-                                <div class="form-group"><label>重量</label><input id="proc-spec-weight" class="form-control" value="${p.spec?.weight || ''}"></div>
-                                <div class="form-group"><label>包裝</label><input id="proc-spec-packaging" class="form-control" value="${p.spec?.packaging || ''}"></div>
+                            <!-- AI Smart Entry -->
+                            <div class="ai-smart-entry">
+                                <h6><i class="fas fa-magic"></i> AI 智能規格提取</h6>
+                                <textarea id="ai-raw-text" class="form-control mb-3" rows="3" placeholder="請貼上工廠原始描述 (如: 304不鏽鋼, 重300g, 500ml...)"></textarea>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="window.ProcurementModule.runAIExtraction()">
+                                    <i class="fas fa-bolt"></i> 智能填入
+                                </button>
+                                <div id="ai-status" style="display:none; margin-top:10px; font-size:12px; color:#64748b">
+                                    <i class="fas fa-spinner fa-spin"></i> AI 正在努力解析中...
+                                </div>
+                            </div>
+
+                            <!-- Template Selector -->
+                            <div class="template-selector-container">
+                                <label><i class="fas fa-layer-group"></i> 載入品類模板 (Category Template)</label>
+                                <select id="spec-template-select" class="form-select" onchange="window.ProcurementModule.handleTemplateChange(this.value)">
+                                    <option value="general">通用禮贈品模板</option>
+                                    <option value="textile">紡織禮品 (T-shirt、毛巾)</option>
+                                    <option value="electronics">電子產品 (行動電源、耳機)</option>
+                                    <option value="drinkware">杯壺容器 (保溫杯、餐具)</option>
+                                </select>
+                            </div>
+
+                            <h4 style="color:var(--primary); margin-bottom:15px; display: flex; align-items: center; gap: 8px;">
+                                <i class="fas fa-boxes"></i> 規格屬性與客製化設定
+                            </h4>
+
+                            <p class="text-muted" style="font-size: 0.85rem; border-left: 3px solid var(--primary); padding-left: 8px; margin-bottom: 12px;">基礎物理規格</p>
+                            <div id="dynamic-spec-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom: 25px;">
+                                <!-- Dynamic fields rendered by handleTemplateChange -->
+                            </div>
+
+                            <p class="text-muted" style="font-size: 0.85rem; border-left: 3px solid #28a745; padding-left: 8px; margin-bottom: 12px;">跨境貿易與客製化</p>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; background: #fcfcfc; padding: 15px; border: 1px solid #eee; border-radius: 8px;">
+                                <div class="form-group">
+                                    <label>Logo 工藝 (Logo Methods)</label>
+                                    <select id="proc-spec-logo" class="form-control" multiple style="height: 100px;">
+                                        ${(function () {
+                    let savedLogo = [];
+                    try {
+                        const parsed = JSON.parse(p.logo_methods);
+                        if (Array.isArray(parsed)) savedLogo = parsed;
+                    } catch (e) { }
+                    const options = ["絲網印 (Silk Screen)", "雷射雕刻 (Laser)", "刺繡 (Embroidery)", "熱轉印 (Heat Transfer)"];
+                    return options.map(opt => `<option value="${opt}" ${savedLogo.includes(opt) ? 'selected' : ''}>${opt}</option>`).join('');
+                })()}
+                                    </select>
+                                    <small class="form-text text-muted">可按住 Ctrl/Cmd 多選</small>
+                                </div>
+                                <div class="form-group">
+                                    <label>HS Code (海關編碼)</label>
+                                    <input id="proc-hs-code" class="form-control" placeholder="6-10 位數字" value="${p.hs_code || ''}" onblur="window.ProcurementModule.validateHSCode(this)">
+                                </div>
+                                <div class="form-group">
+                                    <label>打樣交期 (Sample Lead Time)</label>
+                                    <div class="input-group">
+                                        <input id="proc-spec-sample-time" type="number" class="form-control" value="${p.sample_lead_time || 7}">
+                                        <span class="input-group-text">天</span>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>認證標籤 (Certifications)</label>
+                                    <input id="proc-spec-cert" class="form-control" placeholder="如: CE, FDA, RoHS" value="${p.certifications || ''}">
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -508,11 +596,7 @@ export const ProcurementModule = {
                         <!-- Left: Trade Info -->
                         <div style="background:#f8fafc; padding:20px; border-radius:12px; border:1px solid #e2e8f0">
                             <h5 style="font-size:14px; margin-bottom:15px; color:#334155">物流與貿易維度</h5>
-                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom:15px">
-                                <div class="form-group">
-                                    <label>HS Code</label>
-                                    <input type="text" id="trade-hs-code" class="form-control" placeholder="海關編碼" value="${p.hs_code || ''}">
-                                </div>
+                            <div style="display:grid; grid-template-columns:1fr; gap:15px; margin-bottom:15px">
                                 <div class="form-group">
                                     <label>MOQ</label>
                                     <input type="number" id="trade-moq" class="form-control" placeholder="最小起訂" value="${p.moq || 1}">
@@ -652,26 +736,31 @@ export const ProcurementModule = {
 
 
 
-        // Initialize Measurement System
-        this.initMeasurementSystem(p);
+            // Initialize Measurement System
+            this.initMeasurementSystem(p);
 
-        // Initialize calculator source field (fix for detached DOM elements)
-        const calcNtd = document.getElementById('calc-ntd');
-        if (calcNtd) {
-            this.setSourceField(calcNtd);
-            this.calcExpression = ''; // Reset expression
-            const display = document.getElementById('calc-expression-display');
-            if (display) display.value = '0';
+            // Initialize calculator source field (fix for detached DOM elements)
+            const calcNtd = document.getElementById('calc-ntd');
+            if (calcNtd) {
+                this.setSourceField(calcNtd);
+                this.calcExpression = ''; // Reset expression
+                const display = document.getElementById('calc-expression-display');
+                if (display) display.value = '0';
+            }
+
+            // Initialize exchange tool
+            this.initExchangeTool();
+
+            // Initialize Thumbnail Upload
+            this.initThumbnailUpload();
+
+            // Trigger initial calculations
+            this.recalcTradeLogistics();
+        } catch (err) {
+            console.error('Render Edit Error:', err);
+            alert('載入編輯頁面失敗: ' + err.message);
+            app.navigate('procurement-products');
         }
-
-        // Initialize exchange tool
-        this.initExchangeTool();
-
-        // Initialize Thumbnail Upload
-        this.initThumbnailUpload();
-
-        // Trigger initial calculations
-        this.recalcTradeLogistics();
     },
 
     initMeasurementSystem(p) {
@@ -682,9 +771,16 @@ export const ProcurementModule = {
 
         MeasurementModule.init('measure-canvas');
 
-        const config = p.custom_box_positions ? JSON.parse(p.custom_box_positions) : { refWidth: 10, refHeight: 10 };
-        MeasurementModule.state.refWidth = config.refWidth;
-        MeasurementModule.state.refHeight = config.refHeight;
+        let config = { refWidth: 10, refHeight: 10 };
+        try {
+            if (p.custom_box_positions) {
+                const parsed = JSON.parse(p.custom_box_positions);
+                if (parsed && typeof parsed === 'object') config = parsed;
+            }
+        } catch (e) { }
+
+        MeasurementModule.state.refWidth = config.refWidth || 10;
+        MeasurementModule.state.refHeight = config.refHeight || 10;
 
         if (p.measure_image_url) {
             MeasurementModule.loadImage(p.measure_image_url);
@@ -857,6 +953,123 @@ export const ProcurementModule = {
     },
 
     // initCanvas is now handled by MeasurementModule
+
+    handleTemplateChange(category, p = null) {
+        const grid = document.getElementById('dynamic-spec-grid');
+        if (!grid) return;
+
+        const fields = this.templates[category] || this.templates.general;
+
+        // Parse spec_attributes if it exists
+        let savedAttributes = {};
+        try {
+            if (p && p.spec_attributes) {
+                savedAttributes = JSON.parse(p.spec_attributes);
+            }
+        } catch (e) { }
+
+        grid.innerHTML = fields.map(field => {
+            let val = field.default || '';
+            let unit = field.unit || '';
+
+            // 1. Try to get from savedAttributes (dynamic storage)
+            if (savedAttributes[field.id]) {
+                const attr = savedAttributes[field.id];
+                if (typeof attr === 'object' && attr !== null) {
+                    val = attr.value;
+                    unit = attr.unit;
+                } else {
+                    val = attr;
+                }
+            }
+            // 2. Fallback to standard columns for material/size/weight/packaging
+            else if (p) {
+                if (field.id === 'material') val = p.spec_material || val;
+                if (field.id === 'size') val = p.spec_size || val;
+                if (field.id === 'weight') {
+                    try {
+                        const parsed = JSON.parse(p.spec_weight);
+                        val = (parsed && typeof parsed === 'object') ? parsed.value : p.spec_weight || val;
+                        unit = (parsed && parsed.unit) ? parsed.unit : (field.unit || 'g');
+                    } catch (e) {
+                        val = p.spec_weight || val;
+                    }
+                }
+                if (field.id === 'packaging') val = p.spec_packaging || val;
+            }
+
+            return `
+                <div class="form-group">
+                    <label>${field.label}</label>
+                    ${field.unit || field.id === 'weight' ? `
+                        <div class="input-group">
+                            <input id="proc-spec-${field.id}" type="${field.type || 'text'}" class="form-control" value="${val}" placeholder="${field.placeholder}">
+                            <select id="proc-spec-${field.id}-unit" class="form-select" style="max-width: 80px;">
+                                <option value="g" ${unit === 'g' ? 'selected' : ''}>g</option>
+                                <option value="kg" ${unit === 'kg' ? 'selected' : ''}>kg</option>
+                            </select>
+                        </div>
+                    ` : `
+                        <input id="proc-spec-${field.id}" type="${field.type || 'text'}" class="form-control" value="${val}" placeholder="${field.placeholder}">
+                    `}
+                </div>
+            `;
+        }).join('');
+    },
+
+    async runAIExtraction() {
+        const textArea = document.getElementById('ai-raw-text');
+        const text = textArea.value.trim();
+        const statusEl = document.getElementById('ai-status');
+
+        if (!text) return alert("請貼上文字描述");
+
+        try {
+            if (statusEl) statusEl.style.display = 'block';
+            textArea.disabled = true;
+
+            const res = await API.post('/api/procurement-products/extract-spec', { text });
+            const result = await res.json();
+
+            if (!result.success) throw new Error(result.error || 'AI 解析失敗');
+
+            const extracted = result.data;
+
+            // Automatically fill fields
+            Object.keys(extracted).forEach(key => {
+                const input = document.getElementById(`proc-spec-${key}`);
+                const unitSelect = document.getElementById(`proc-spec-${key}-unit`);
+
+                if (input) {
+                    input.value = extracted[key];
+                    input.classList.add('spec-field-highlight');
+                    setTimeout(() => input.classList.remove('spec-field-highlight'), 2000);
+                }
+
+                if (unitSelect && extracted[`${key}_unit`]) {
+                    unitSelect.value = extracted[`${key}_unit`];
+                }
+            });
+
+            alert("AI 已完成提取！請確認欄位數值。");
+        } catch (err) {
+            console.error('AI Extraction Error:', err);
+            alert('AI 解析錯誤: ' + err.message);
+        } finally {
+            if (statusEl) statusEl.style.display = 'none';
+            textArea.disabled = false;
+        }
+    },
+
+    validateHSCode(input) {
+        const val = input.value.trim();
+        if (val && !/^\d{6,10}$/.test(val)) {
+            alert('HS Code 格式錯誤：請輸入 6-10 位純數字');
+            input.style.borderColor = '#dc3545';
+        } else {
+            input.style.borderColor = '#ced4da';
+        }
+    },
 
     recalcTradeLogistics() {
         const l = parseFloat(document.getElementById('trade-carton-l')?.value) || 0;
@@ -1097,6 +1310,24 @@ export const ProcurementModule = {
     },
 
     async save(id, app) {
+        const selectedTemplate = document.getElementById('spec-template-select')?.value || 'general';
+        const fields = this.templates[selectedTemplate] || this.templates.general;
+
+        const spec_attributes = {};
+
+        // Dynamic spec collection
+        fields.forEach(f => {
+            const input = document.getElementById(`proc-spec-${f.id}`);
+            const unitSelect = document.getElementById(`proc-spec-${f.id}-unit`);
+            if (input) {
+                if (unitSelect) {
+                    spec_attributes[f.id] = { value: input.value, unit: unitSelect.value };
+                } else {
+                    spec_attributes[f.id] = input.value;
+                }
+            }
+        });
+
         const data = {
             name: document.getElementById('proc-name').value,
             status: document.getElementById('proc-status-select').value,
@@ -1105,11 +1336,27 @@ export const ProcurementModule = {
             image_url: document.getElementById('proc-image-url').value,
             measure_image_url: document.getElementById('proc-measure-image-url').value,
             spec: {
-                material: document.getElementById('proc-spec-material').value,
-                size: document.getElementById('proc-spec-size').value,
-                weight: document.getElementById('proc-spec-weight').value,
-                packaging: document.getElementById('proc-spec-packaging').value
+                material: document.getElementById('proc-spec-material')?.value || '',
+                size: document.getElementById('proc-spec-size')?.value || '',
+                weight: JSON.stringify({
+                    value: parseFloat(document.getElementById('proc-spec-weight')?.value) || 0,
+                    unit: document.getElementById('proc-spec-weight-unit')?.value || 'g'
+                }),
+                packaging: document.getElementById('proc-spec-packaging')?.value || ''
             },
+            spec_attributes: JSON.stringify(spec_attributes),
+            logo_methods: JSON.stringify(Array.from(document.getElementById('proc-spec-logo')?.selectedOptions || []).map(opt => opt.value)),
+            hs_code: document.getElementById('proc-hs-code')?.value || '',
+            moq: parseInt(document.getElementById('trade-moq')?.value) || 1,
+            unit_weight_net: parseFloat(document.getElementById('trade-net-weight')?.value) || 0,
+            unit_weight_gross: parseFloat(document.getElementById('trade-gross-weight')?.value) || 0,
+            default_incoterm: document.getElementById('trade-incoterm')?.value || 'FOB',
+            pcs_per_carton: parseInt(document.getElementById('trade-pcs-per-ctn')?.value) || 1,
+            carton_l: parseFloat(document.getElementById('trade-carton-l')?.value) || 0,
+            carton_w: parseFloat(document.getElementById('trade-carton-w')?.value) || 0,
+            carton_h: parseFloat(document.getElementById('trade-carton-h')?.value) || 0,
+            sample_lead_time: parseInt(document.getElementById('proc-spec-sample-time')?.value) || 7,
+            certifications: document.getElementById('proc-spec-cert')?.value || '',
             pricing_blocks: Array.from(document.querySelectorAll('.pricing-block')).map(el => ({
                 type: el.querySelector('.block-price').dataset.type,
                 price_amount: parseFloat(el.querySelector('.block-price').value) || 0,
@@ -1128,17 +1375,7 @@ export const ProcurementModule = {
                 refHeight: MeasurementModule.state.refHeight,
                 ppm: MeasurementModule.state.ppm,
                 rects: MeasurementModule.state.rects
-            }),
-            // Trade Info
-            hs_code: document.getElementById('trade-hs-code').value,
-            moq: parseInt(document.getElementById('trade-moq').value) || 1,
-            unit_weight_net: parseFloat(document.getElementById('trade-net-weight').value) || 0,
-            unit_weight_gross: parseFloat(document.getElementById('trade-gross-weight').value) || 0,
-            default_incoterm: document.getElementById('trade-incoterm').value,
-            pcs_per_carton: parseInt(document.getElementById('trade-pcs-per-ctn').value) || 1,
-            carton_l: parseFloat(document.getElementById('trade-carton-l').value) || 0,
-            carton_w: parseFloat(document.getElementById('trade-carton-w').value) || 0,
-            carton_h: parseFloat(document.getElementById('trade-carton-h').value) || 0,
+            })
         };
 
         // Validate Mass Tiers

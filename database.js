@@ -607,6 +607,10 @@ db.serialize(() => {
     db.run(`ALTER TABLE procurement_products ADD COLUMN carton_l REAL`, (err) => { });
     db.run(`ALTER TABLE procurement_products ADD COLUMN carton_w REAL`, (err) => { });
     db.run(`ALTER TABLE procurement_products ADD COLUMN carton_h REAL`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN logo_methods TEXT`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN certifications TEXT`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN sample_lead_time INTEGER`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN spec_attributes TEXT`, (err) => { });
 
     // Procurement product images
     db.run(`CREATE TABLE IF NOT EXISTS procurement_product_images (

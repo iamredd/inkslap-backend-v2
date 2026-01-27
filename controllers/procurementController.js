@@ -175,7 +175,8 @@ exports.updateProcurementProduct = (req, res) => {
     const { id } = req.params;
     const {
         name, status, intro, description, image_url, spec,
-        custom_box_positions, pricing_blocks, mass_tiers
+        custom_box_positions, pricing_blocks, mass_tiers,
+        spec_attributes // Added for dynamic templates
     } = req.body;
 
     db.serialize(() => {
@@ -188,6 +189,8 @@ exports.updateProcurementProduct = (req, res) => {
                 custom_box_positions = ?, hs_code = ?, moq = ?,
                 unit_weight_net = ?, unit_weight_gross = ?, default_incoterm = ?,
                 pcs_per_carton = ?, carton_l = ?, carton_w = ?, carton_h = ?,
+                logo_methods = ?, certifications = ?, sample_lead_time = ?,
+                spec_attributes = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         `;
@@ -198,6 +201,8 @@ exports.updateProcurementProduct = (req, res) => {
             req.body.hs_code, req.body.moq,
             req.body.unit_weight_net, req.body.unit_weight_gross, req.body.default_incoterm,
             req.body.pcs_per_carton, req.body.carton_l, req.body.carton_w, req.body.carton_h,
+            req.body.logo_methods, req.body.certifications, req.body.sample_lead_time,
+            spec_attributes,
             id
         ];
 
@@ -403,4 +408,59 @@ exports.updateProcurementPricing = (req, res) => {
         });
     });
 };
+// AI Specification Extraction using Gemini
+exports.extractSpec = async (req, res) => {
+    const { text } = req.body;
+    if (!text) return res.status(400).json({ success: false, error: 'No text provided' });
 
+    const GEMINI_KEY = process.env.GEMINI_API_KEY;
+    if (!GEMINI_KEY) {
+        console.warn('GEMINI_API_KEY is not set in .env');
+        return res.status(500).json({ success: false, error: 'Gemini API Key 未設定，請在 .env 中填寫 GEMINI_API_KEY' });
+    }
+
+    try {
+        const prompt = `
+            你是一個專業的 B2B 商品採購專家。請從下方的文字描述中提取商品規格。
+            請以 JSON 格式返回，包含以下欄位（若無則留空或根據常識判斷）：
+            - material (材質)
+            - size (尺寸，如 10x10cm)
+            - weight (重量數值，純數字)
+            - weight_unit (重量單位，g 或 kg)
+            - packaging (包裝方式)
+            - capacity (容量，如果有)
+            - battery (電池容量，如果有)
+            
+            原始文字：
+            "${text}"
+            
+            僅返回 JSON 物件格式。
+        `;
+
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }]
+            })
+        });
+
+        if (!response.ok) {
+            const errData = await response.json();
+            throw new Error(errData.error?.message || 'Gemini API 請求失敗');
+        }
+
+        const data = await response.json();
+        const aiText = data.candidates[0].content.parts[0].text;
+
+        // Extract JSON from potential markdown codes
+        const jsonMatch = aiText.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) throw new Error('AI 返回格式錯誤');
+
+        const extracted = JSON.parse(jsonMatch[0]);
+        res.json({ success: true, data: extracted });
+    } catch (err) {
+        console.error('Gemini Extraction Error:', err);
+        res.status(500).json({ success: false, error: err.message });
+    }
+};
