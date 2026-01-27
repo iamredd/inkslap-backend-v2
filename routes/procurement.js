@@ -11,5 +11,6 @@ router.patch('/:id', authenticateToken, procurementController.updateProcurementP
 router.delete('/:id', authenticateToken, procurementController.deleteProcurementProduct);
 router.post('/:id/archive', authenticateToken, procurementController.archiveProcurementProduct);
 router.post('/:id/publish', authenticateToken, procurementController.publishProcurementProduct);
+router.put('/:id/pricing', authenticateToken, procurementController.updateProcurementPricing);
 
 module.exports = router;

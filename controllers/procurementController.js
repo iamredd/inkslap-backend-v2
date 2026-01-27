@@ -318,3 +318,78 @@ exports.publishProcurementProduct = (req, res) => {
         });
     });
 };
+
+// Update procurement pricing
+exports.updateProcurementPricing = (req, res) => {
+    const { id } = req.params;
+    const { blank_sample, proofing, bulk, mass_tiers } = req.body;
+
+    db.serialize(() => {
+        db.run('BEGIN TRANSACTION');
+
+        // Update or insert blank_sample pricing
+        if (blank_sample) {
+            db.run(`
+                INSERT INTO procurement_pricing_blocks (id, product_id, type, price_amount, lead_time_days, min_qty, max_qty)
+                VALUES (?, ?, 'blank_sample', ?, ?, ?, ?)
+                ON CONFLICT(product_id, type) DO UPDATE SET
+                    price_amount = excluded.price_amount,
+                    lead_time_days = excluded.lead_time_days,
+                    min_qty = excluded.min_qty,
+                    max_qty = excluded.max_qty
+            `, [uuidv4(), id, blank_sample.price_amount, blank_sample.lead_time_days, blank_sample.min_qty, blank_sample.max_qty]);
+        }
+
+        // Update or insert proofing pricing
+        if (proofing) {
+            db.run(`
+                INSERT INTO procurement_pricing_blocks (id, product_id, type, price_amount, lead_time_days, min_qty, max_qty)
+                VALUES (?, ?, 'proofing', ?, ?, ?, ?)
+                ON CONFLICT(product_id, type) DO UPDATE SET
+                    price_amount = excluded.price_amount,
+                    lead_time_days = excluded.lead_time_days,
+                    min_qty = excluded.min_qty,
+                    max_qty = excluded.max_qty
+            `, [uuidv4(), id, proofing.price_amount, proofing.lead_time_days, proofing.min_qty, proofing.max_qty]);
+        }
+
+        // Update or insert bulk pricing
+        if (bulk) {
+            db.run(`
+                INSERT INTO procurement_pricing_blocks (id, product_id, type, price_amount, lead_time_days)
+                VALUES (?, ?, 'mass', ?, ?)
+                ON CONFLICT(product_id, type) DO UPDATE SET
+                    price_amount = excluded.price_amount,
+                    lead_time_days = excluded.lead_time_days
+            `, [uuidv4(), id, bulk.price_amount, bulk.lead_time_days]);
+        }
+
+        // Delete existing mass tiers and recreate
+        db.run(`DELETE FROM procurement_mass_tiers WHERE product_id = ?`, [id], (err) => {
+            if (err) {
+                db.run('ROLLBACK');
+                return res.status(500).json({ error: err.message });
+            }
+
+            // Insert new mass tiers
+            if (mass_tiers && mass_tiers.length > 0) {
+                const stmt = db.prepare(`
+                    INSERT INTO procurement_mass_tiers (id, product_id, min_qty, max_qty, discount_price_amount, lead_time_days, sort)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                `);
+
+                mass_tiers.forEach((tier, index) => {
+                    stmt.run(uuidv4(), id, tier.min_qty, tier.max_qty, tier.discount_price_amount, bulk?.lead_time_days || 0, index);
+                });
+
+                stmt.finalize();
+            }
+
+            db.run('COMMIT', (err) => {
+                if (err) return res.status(500).json({ error: err.message });
+                res.json({ success: true, message: '定價資訊已更新' });
+            });
+        });
+    });
+};
+

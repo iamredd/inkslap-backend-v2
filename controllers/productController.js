@@ -92,7 +92,24 @@ exports.getProductById = (req, res) => {
                         result.printing_methods = methods || [];
                         db.all(`SELECT * FROM product_assets WHERE product_id = ? ORDER BY sort_order`, [productId], (err, assets) => {
                             result.assets = assets || [];
-                            res.json(result);
+
+                            // Fetch procurement pricing if linked to procurement product
+                            if (product.procurement_product_id) {
+                                db.all(`SELECT * FROM procurement_pricing_blocks WHERE product_id = ?`,
+                                    [product.procurement_product_id], (err, pricingBlocks) => {
+                                        result.pricing_blocks = pricingBlocks || [];
+
+                                        db.all(`SELECT * FROM procurement_mass_tiers WHERE product_id = ? ORDER BY min_qty ASC`,
+                                            [product.procurement_product_id], (err, massTiers) => {
+                                                result.mass_tiers = massTiers || [];
+                                                res.json(result);
+                                            });
+                                    });
+                            } else {
+                                result.pricing_blocks = [];
+                                result.mass_tiers = [];
+                                res.json(result);
+                            }
                         });
                     });
                 });
