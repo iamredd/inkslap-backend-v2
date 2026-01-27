@@ -30,33 +30,35 @@ const App = () => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = (event) => {
-        const img = new Image();
-        img.onload = () => {
-          let targetWidth = img.width;
-          let targetHeight = img.height;
-          const MAX_SIZE = 1600;
-          if (img.width > MAX_SIZE || img.height > MAX_SIZE) {
-            const ratio = MAX_SIZE / Math.max(img.width, img.height);
-            targetWidth = img.width * ratio;
-            targetHeight = img.height * ratio;
-          }
-          const offscreenCanvas = document.createElement('canvas');
-          offscreenCanvas.width = targetWidth;
-          offscreenCanvas.height = targetHeight;
-          const ctx = offscreenCanvas.getContext('2d');
-          if (ctx) ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+      reader.onload = () => {
+        if (reader.result) {
+          const img = new Image();
+          img.onload = () => {
+            let targetWidth = img.width;
+            let targetHeight = img.height;
+            const MAX_SIZE = 1600;
+            if (img.width > MAX_SIZE || img.height > MAX_SIZE) {
+              const ratio = MAX_SIZE / Math.max(img.width, img.height);
+              targetWidth = img.width * ratio;
+              targetHeight = img.height * ratio;
+            }
+            const offscreenCanvas = document.createElement('canvas');
+            offscreenCanvas.width = targetWidth;
+            offscreenCanvas.height = targetHeight;
+            const ctx = offscreenCanvas.getContext('2d');
+            if (ctx) ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
 
-          const resizedDataUrl = offscreenCanvas.toDataURL(file.type);
-          const resizedImg = new Image();
-          resizedImg.onload = () => {
-            imageRef.current = resizedImg;
-            setImage(resizedDataUrl);
-            resetTool();
+            const resizedDataUrl = offscreenCanvas.toDataURL(file.type);
+            const resizedImg = new Image();
+            resizedImg.onload = () => {
+              imageRef.current = resizedImg;
+              setImage(resizedDataUrl);
+              resetTool();
+            };
+            resizedImg.src = resizedDataUrl;
           };
-          resizedImg.src = resizedDataUrl;
-        };
-        img.src = event.target.result as string;
+          img.src = reader.result as string;
+        }
       };
       reader.readAsDataURL(file);
     }
