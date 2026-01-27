@@ -30,6 +30,7 @@ export const ProcurementModule = {
         drinkware: [
             { id: 'material', label: '材質', placeholder: '如: 304不鏽鋼', default: '' },
             { id: 'capacity', label: '容量', placeholder: '如: 500ml', default: '' },
+            { id: 'size', label: '尺寸', placeholder: '如: 22x7cm', default: '' },
             { id: 'weight', label: '單品重量', placeholder: '數字', type: 'number', unit: 'g' },
             { id: 'preservation', label: '保溫效力', placeholder: '如: 6-12小時', default: '' }
         ]

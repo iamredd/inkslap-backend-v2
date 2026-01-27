@@ -413,13 +413,16 @@ exports.extractSpec = async (req, res) => {
     const { text } = req.body;
     if (!text) return res.status(400).json({ success: false, error: 'No text provided' });
 
-    const GEMINI_KEY = process.env.GEMINI_API_KEY;
+    const GEMINI_KEY = (process.env.GEMINI_API_KEY || '').trim();
     if (!GEMINI_KEY) {
-        console.warn('GEMINI_API_KEY is not set in .env');
-        return res.status(500).json({ success: false, error: 'Gemini API Key 未設定，請在 .env 中填寫 GEMINI_API_KEY' });
+        console.error('GEMINI_API_KEY is empty or not set');
+        return res.status(500).json({ success: false, error: 'Gemini API Key 未設定' });
     }
 
     try {
+        const model = "gemini-flash-latest"; // 使用清單中確認存在的別名
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`;
+
         const prompt = `
             你是一個專業的 B2B 商品採購專家。請從下方的文字描述中提取商品規格。
             請以 JSON 格式返回，包含以下欄位（若無則留空或根據常識判斷）：
@@ -434,10 +437,12 @@ exports.extractSpec = async (req, res) => {
             原始文字：
             "${text}"
             
-            僅返回 JSON 物件格式。
+            僅返回 JSON 物件格式。文字描述可能包含噪音，請精準提取。
         `;
 
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`, {
+        console.log(`[AI] Requesting Gemini spec extraction... (Model: ${model})`);
+
+        const response = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -447,10 +452,16 @@ exports.extractSpec = async (req, res) => {
 
         if (!response.ok) {
             const errData = await response.json();
+            console.error('[AI] Gemini API Error:', JSON.stringify(errData));
             throw new Error(errData.error?.message || 'Gemini API 請求失敗');
         }
 
         const data = await response.json();
+        if (!data.candidates || !data.candidates[0].content) {
+            console.error('[AI] Unexpected response structure:', JSON.stringify(data));
+            throw new Error('AI 返回內容為空');
+        }
+
         const aiText = data.candidates[0].content.parts[0].text;
 
         // Extract JSON from potential markdown codes
