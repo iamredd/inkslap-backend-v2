@@ -598,6 +598,15 @@ db.serialize(() => {
     db.run(`ALTER TABLE procurement_products ADD COLUMN custom_position_default_y_px INTEGER DEFAULT 0`, (err) => { });
     db.run(`ALTER TABLE procurement_products ADD COLUMN intro TEXT`, (err) => { });
     db.run(`ALTER TABLE procurement_products ADD COLUMN description TEXT`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN hs_code TEXT`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN moq INTEGER DEFAULT 1`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN unit_weight_net REAL`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN unit_weight_gross REAL`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN default_incoterm TEXT DEFAULT 'FOB'`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN pcs_per_carton INTEGER`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN carton_l REAL`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN carton_w REAL`, (err) => { });
+    db.run(`ALTER TABLE procurement_products ADD COLUMN carton_h REAL`, (err) => { });
 
     // Procurement product images
     db.run(`CREATE TABLE IF NOT EXISTS procurement_product_images (

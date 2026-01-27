@@ -500,6 +500,76 @@ export const ProcurementModule = {
                     </div>
                 </div>
             </div>
+            <!-- 貿易與規格配置系統 -->
+            <div class="card" style="margin-bottom:20px">
+                <div class="card-body">
+                    <h4 style="color:var(--primary); margin-bottom:15px"><i class="fas fa-globe"></i> 貿易與規格配置系統</h4>
+                    <div style="display:grid; grid-template-columns: 1fr 1.5fr; gap:30px">
+                        <!-- Left: Trade Info -->
+                        <div style="background:#f8fafc; padding:20px; border-radius:12px; border:1px solid #e2e8f0">
+                            <h5 style="font-size:14px; margin-bottom:15px; color:#334155">物流與貿易維度</h5>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom:15px">
+                                <div class="form-group">
+                                    <label>HS Code</label>
+                                    <input type="text" id="trade-hs-code" class="form-control" placeholder="海關編碼" value="${p.hs_code || ''}">
+                                </div>
+                                <div class="form-group">
+                                    <label>MOQ</label>
+                                    <input type="number" id="trade-moq" class="form-control" placeholder="最小起訂" value="${p.moq || 1}">
+                                </div>
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom:15px">
+                                <div class="form-group">
+                                    <label>單位淨重 (kg)</label>
+                                    <input type="number" id="trade-net-weight" class="form-control" step="0.001" value="${p.unit_weight_net || 0}">
+                                </div>
+                                <div class="form-group">
+                                    <label>單位毛重 (kg)</label>
+                                    <input type="number" id="trade-gross-weight" class="form-control" step="0.001" value="${p.unit_weight_gross || 0}">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Incoterms</label>
+                                <select id="trade-incoterm" class="form-control">
+                                    <option value="FOB" ${p.default_incoterm === 'FOB' ? 'selected' : ''}>FOB (Free On Board)</option>
+                                    <option value="EXW" ${p.default_incoterm === 'EXW' ? 'selected' : ''}>EXW (Ex Works)</option>
+                                    <option value="CIF" ${p.default_incoterm === 'CIF' ? 'selected' : ''}>CIF (Cost, Insurance & Freight)</option>
+                                    <option value="DDP" ${p.default_incoterm === 'DDP' ? 'selected' : ''}>DDP (Delivered Duty Paid)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Right: Logistics & Container Calculation -->
+                        <div style="background:#fff; padding:20px; border-radius:12px; border:1px solid #e2e8f0">
+                            <h5 style="font-size:14px; margin-bottom:15px; color:#334155">包裝維度與裝櫃計算</h5>
+                            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; margin-bottom:20px">
+                                <div class="form-group"><label>裝箱數 (pcs)</label><input type="number" id="trade-pcs-per-ctn" class="form-control" value="${p.pcs_per_carton || 1}" oninput="window.ProcurementModule.recalcTradeLogistics()"></div>
+                                <div class="form-group"><label>箱長 (cm)</label><input type="number" id="trade-carton-l" class="form-control" value="${p.carton_l || 0}" oninput="window.ProcurementModule.recalcTradeLogistics()"></div>
+                                <div class="form-group"><label>箱寬 (cm)</label><input type="number" id="trade-carton-w" class="form-control" value="${p.carton_w || 0}" oninput="window.ProcurementModule.recalcTradeLogistics()"></div>
+                                <div class="form-group"><label>箱高 (cm)</label><input type="number" id="trade-carton-h" class="form-control" value="${p.carton_h || 0}" oninput="window.ProcurementModule.recalcTradeLogistics()"></div>
+                            </div>
+
+                            <div style="display:grid; grid-template-columns: 1.2fr 1.2fr 1.2fr; gap:15px; background:#f1f5f9; padding:20px; border-radius:8px">
+                                <div>
+                                    <p style="font-size:11px; color:#64748b; margin-bottom:5px">外箱體積 (CBM)</p>
+                                    <h3 id="display-cbm" style="color:var(--primary); margin:0">0.000</h3>
+                                    <span style="font-size:10px; color:#94a3b8">(L×W×H)/10⁶</span>
+                                </div>
+                                <div style="border-left:1px solid #cbd5e1; padding-left:15px">
+                                    <p style="font-size:11px; color:#64748b; margin-bottom:5px">20GP 預估裝載</p>
+                                    <h3 id="display-20gp" style="margin:0; font-size:1.2rem">0 <small style="font-size:10px; color:#64748b">pcs</small></h3>
+                                    <span id="detail-20gp" style="font-size:10px; color:#94a3b8">0 ctns × 0</span>
+                                </div>
+                                <div style="border-left:1px solid #cbd5e1; padding-left:15px">
+                                    <p style="font-size:11px; color:#64748b; margin-bottom:5px">40HQ 預估裝載</p>
+                                    <h3 id="display-40hq" style="margin:0; font-size:1.2rem">0 <small style="font-size:10px; color:#64748b">pcs</small></h3>
+                                    <span id="detail-40hq" style="font-size:10px; color:#94a3b8">0 ctns × 0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <!-- 匯率工具區域 -->
             <div class="exchange-section" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px">
@@ -599,6 +669,9 @@ export const ProcurementModule = {
 
         // Initialize Thumbnail Upload
         this.initThumbnailUpload();
+
+        // Trigger initial calculations
+        this.recalcTradeLogistics();
     },
 
     initMeasurementSystem(p) {
@@ -784,6 +857,42 @@ export const ProcurementModule = {
     },
 
     // initCanvas is now handled by MeasurementModule
+
+    recalcTradeLogistics() {
+        const l = parseFloat(document.getElementById('trade-carton-l')?.value) || 0;
+        const w = parseFloat(document.getElementById('trade-carton-w')?.value) || 0;
+        const h = parseFloat(document.getElementById('trade-carton-h')?.value) || 0;
+        const pcsPerCtn = parseInt(document.getElementById('trade-pcs-per-ctn')?.value) || 1;
+
+        const cbm = (l * w * h) / 1000000;
+        const displayCbm = document.getElementById('display-cbm');
+        if (displayCbm) {
+            // If very small, use more decimals
+            displayCbm.innerText = cbm < 0.001 && cbm > 0 ? cbm.toFixed(5) : cbm.toFixed(3);
+        }
+
+        const display20gp = document.getElementById('display-20gp');
+        const display40hq = document.getElementById('display-40hq');
+        const detail20gp = document.getElementById('detail-20gp');
+        const detail40hq = document.getElementById('detail-40hq');
+
+        if (cbm > 0) {
+            const cartons20gp = Math.floor(28 / cbm);
+            const cartons40hq = Math.floor(68 / cbm);
+
+            // Show Total PCS (Cartons * Items per Carton)
+            if (display20gp) display20gp.innerHTML = `${(cartons20gp * pcsPerCtn).toLocaleString()} <small style="font-size:10px; color:#64748b">pcs</small>`;
+            if (display40hq) display40hq.innerHTML = `${(cartons40hq * pcsPerCtn).toLocaleString()} <small style="font-size:10px; color:#64748b">pcs</small>`;
+
+            if (detail20gp) detail20gp.innerText = `${cartons20gp.toLocaleString()} ctns × ${pcsPerCtn}`;
+            if (detail40hq) detail40hq.innerText = `${cartons40hq.toLocaleString()} ctns × ${pcsPerCtn}`;
+        } else {
+            if (display20gp) display20gp.innerHTML = `0 <small style="font-size:10px; color:#64748b">pcs</small>`;
+            if (display40hq) display40hq.innerHTML = `0 <small style="font-size:10px; color:#64748b">pcs</small>`;
+            if (detail20gp) detail20gp.innerText = `0 ctns × ${pcsPerCtn}`;
+            if (detail40hq) detail40hq.innerText = `0 ctns × ${pcsPerCtn}`;
+        }
+    },
 
     // =====================
     // Exchange Rate Tool
@@ -1019,8 +1128,27 @@ export const ProcurementModule = {
                 refHeight: MeasurementModule.state.refHeight,
                 ppm: MeasurementModule.state.ppm,
                 rects: MeasurementModule.state.rects
-            })
+            }),
+            // Trade Info
+            hs_code: document.getElementById('trade-hs-code').value,
+            moq: parseInt(document.getElementById('trade-moq').value) || 1,
+            unit_weight_net: parseFloat(document.getElementById('trade-net-weight').value) || 0,
+            unit_weight_gross: parseFloat(document.getElementById('trade-gross-weight').value) || 0,
+            default_incoterm: document.getElementById('trade-incoterm').value,
+            pcs_per_carton: parseInt(document.getElementById('trade-pcs-per-ctn').value) || 1,
+            carton_l: parseFloat(document.getElementById('trade-carton-l').value) || 0,
+            carton_w: parseFloat(document.getElementById('trade-carton-w').value) || 0,
+            carton_h: parseFloat(document.getElementById('trade-carton-h').value) || 0,
         };
+
+        // Validate Mass Tiers
+        const tiers = data.mass_tiers;
+        for (let i = 0; i < tiers.length - 1; i++) {
+            if (tiers[i].min_qty >= tiers[i + 1].min_qty) {
+                alert(`階梯定價錯誤：第 ${i + 1} 階梯的最小數量 (${tiers[i].min_qty}) 必須小於第 ${i + 2} 階梯的最小數量 (${tiers[i + 1].min_qty})`);
+                return;
+            }
+        }
 
         try {
             const btn = document.querySelector('.btn-primary i.fa-save')?.parentElement;
